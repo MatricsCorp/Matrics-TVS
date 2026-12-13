@@ -1,0 +1,1844 @@
+ TVS Dealership ERP: Role-wise UI, devices, information access and authority
+
+The ERP should not give every user the same dashboard with different menu permissions. It should provide different working environments for different jobs.
+
+A mechanic, cashier, dealer owner and external finance-company representative have very different daily tasks, technical skills, devices and information requirements. Their interfaces should reflect those differences.
+
+I would design the system around five principles:
+
+ Task-first interface: Show the actions the person performs daily, not the entire ERP.
+
+ Device-first interface: A mechanic should not need a desktop computer; an accountant should not have to do complex reconciliation on a small phone.
+
+ Minimum necessary access: Users see only the information required for their responsibilities.
+
+ Separate working authority from approval authority: Creating a transaction should not automatically allow someone to approve, cancel or modify it.
+
+ One underlying transaction record: Different users see different interfaces, but they work on the same underlying dealership data.
+
+The device recommendations below are proposed design assumptions, not confirmed TVS dealership hardware standards.
+
+ 1\. First, understand the three user classifications
+
+A. System users
+
+Individual login
+
+Each person has a named account, password/PIN and appropriate permissions. Their actions are individually attributable.
+
+Examples: Dealer Owner, Sales Executive, Service Advisor, Accountant.
+
+B. Operational users
+
+No login required
+
+Their work is recorded by an authorised system user. They can be assigned jobs, labour entries and performance records without having their own ERP account.
+
+Examples: additional mechanics, helpers, washing staff, vehicle movement staff.
+
+C. External participants
+
+Scoped access
+
+They use a separate portal, secure link, API or read-only channel. They do not receive the same access as dealership employees.
+
+Examples: customers, finance companies, insurers, TVS, suppliers and external auditors.
+
+Important distinction: An operational user should still have an individual employee/worker identity in the database. No login does not mean anonymous work. For example, a service advisor should be able to assign a job to mechanic EMP-023, and the system should record who performed the work.
+
+ A small correction to your role classification
+
+Your list includes CA/Auditor in both internal roles and external participants. These should be treated as two access profiles:
+
+ Internal audit user: An employee or formally appointed internal auditor with access to specified dealership records.
+
+ External CA/statutory auditor: An independent, time-limited, read-only external identity.
+
+The same person should not need two accounts if they are acting in one capacity at a time. Their access should be controlled by the capacity in which they are working.
+
+ 2\. Internal and platform system users — 15 roles
+
+ A. Platform Provider — Super Administrator
+
+Who generally occupies this position?
+
+Software company technical administrator, DevOps engineer or platform support administrator.
+
+Usual device: Laptop or desktop, multiple monitors.
+
+UI design: Platform Control Centre
+
+This person manages the software platform, not dealership business operations.
+
+| UI area              | What they should see                            |
+| -------------------- | ----------------------------------------------- |
+| Tenant management    | Dealership accounts, branches, tenant status    |
+| Subscription         | Plans, limits, renewal status                   |
+| Technical monitoring | Server health, API errors, sync failures        |
+| User support         | Login issues, account lockouts, support tickets |
+| Configuration        | Platform-level features and integrations        |
+| Security             | Access events, system-level audit logs          |
+
+Information access
+
+ Dealership name, tenant ID, subscription and technical configuration.
+
+ System health and integration status.
+
+ Limited diagnostic metadata required for troubleshooting.
+
+Authority
+
+ Create, suspend or configure dealership tenants.
+
+ Manage subscriptions and platform-wide settings.
+
+ Reset access through controlled recovery procedures.
+
+ Manage technical integrations.
+
+Must NOT have by default
+
+ Access to dealership bank accounts, customer financial records, payroll, profit and loss or private business documents.
+
+ Authority to edit sales, purchase, payment or accounting transactions.
+
+If exceptional support requires access to business data, use an approved, time-limited, logged support-access process.
+
+UI style: Technical dashboard, not a dealership dashboard.
+
+ B. Executive and management
+
+ 2\. Dealer Owner
+
+![So kalkulieren Autohäuser ihre Marge – Einblick in den Fahrzeugverkauf | Inception Media](https://images.openai.com/static-rsc-4/ZBEVUlxOZZgmFTDJ8Dfi2k8upD8T1CDTEBjxZdGwiSXd5-oFItuPg1-crPiqCsosV6YNmPcf2nnTuBkksJAqrF-TCPvR090hDi406bzyvfaGCJEwjlKvJTGM9sa7vEnZ5_HuvakvrtO329F5dSG4OXI9mMhRGWAEi9kJLjA6iDIfYNDJ4OXjZoWMszPKct6V?purpose=fullsize)
+
+Typical person: Business owner, entrepreneur or proprietor. May be commercially experienced without being highly technical.
+
+Usual device: Android smartphone; occasionally laptop or desktop.
+
+UI design: Owner's Business Dashboard
+
+The owner should be able to understand the entire business in approximately one minute.
+
+Dealership overview
+
+Illustrative layout
+
+Today's vehicle sales
+
+ 12
+
+Workshop jobs
+
+ 38
+
+Outstanding receivables
+
+ ₹8.4L
+
+Pending approvals
+
+ 7
+
+Important alerts
+
+ Warranty claims pending
+
+ Vehicle stock ageing
+
+ Cash/bank mismatch
+
+ High-value discounts awaiting approval
+
+ Supplier and manufacturer outstanding
+
+Information access
+
+ Overall sales, purchases, expenses, revenue and profitability.
+
+ Vehicle and parts inventory.
+
+ Workshop productivity and performance.
+
+ Customer outstanding and manufacturer receivables.
+
+ Bank, cash and accounting summaries.
+
+ Employee and departmental performance.
+
+Authority
+
+ View all dealership operations.
+
+ Approve high-value discounts, expenses and exceptional transactions.
+
+ Approve write-offs, stock adjustments and exceptional credit notes.
+
+ Manage senior-level users and approval limits.
+
+ Configure business policies within the dealership.
+
+The owner should have access to detailed reports but should not be required to perform everyday operational entries.
+
+ 3\. General Manager
+
+![UMA MOTORS](https://images.openai.com/static-rsc-4/kmB4uK88To2ikcaFPfKeMwRRD3Br39W3kSFYBoaBKE_KhFrp5RZ7IjIIIU0evS2BV_suu5ZU5FcJ7LSOmWmWRLFCDFaAfhGH6v7sLX65unjsC860og0_gUjWycINKxB1CW6VI15dH6PsfXjeD2yteYDmZFWNrjweaptPxyqmunQlCkPfbliud9--XwhExm7G?purpose=fullsize)
+
+Typical person: Experienced dealership manager who coordinates sales, workshop, parts and administration.
+
+Usual device: Android smartphone and desktop/laptop.
+
+UI design: Dealership Operations Dashboard
+
+The GM's primary screen should be a live operational control centre.
+
+Information access
+
+ Department-wise sales and service activity.
+
+ Daily targets versus actual performance.
+
+ Open job cards and delayed deliveries.
+
+ Stock availability and purchase requirements.
+
+ Pending approvals and exceptions.
+
+ Staff attendance and productivity.
+
+ Cash closing and operational summaries.
+
+Authority
+
+ Coordinate departments.
+
+ Approve routine operational expenses within limits.
+
+ Approve operational stock transfers.
+
+ Approve selected discounts and service adjustments.
+
+ Escalate exceptional cases to the owner.
+
+ Assign managers and review their performance.
+
+Difference from owner: The owner focuses on business health and decisions. The GM focuses on daily execution and departmental coordination.
+
+ C. Showroom and sales
+
+ 4\. Sales Manager
+
+![From the Sales Floor to the Corner Office: Angel Hacker’s Journey in Powersports Leadership](https://images.openai.com/static-rsc-4/ROjKL2dDCpgVBemgF9zucvb5orXXWYByoG6M2dTwZGK21r5HvZ0xUb3zuXsCuv5w8xYMb51NHiyD3S1VQhF3ix-uFECezwPSe965BCk4_QLp9sBqnzK4bGb8Sg-x7ntImmOKNrFxfjT-NbL0FfmtLumF6aOlihbpME1xCPOtllrT-_YoCVntoQaOrB8J7T32?purpose=fullsize)
+
+Typical person: Experienced salesperson promoted to manage the sales team.
+
+Usual device: Android smartphone and desktop/laptop.
+
+UI design: Sales Control Dashboard
+
+Main screen:
+
+ Today's enquiries.
+
+ Follow-up due.
+
+ Test drives.
+
+ Bookings.
+
+ Pending customer documents.
+
+ Finance applications.
+
+ Vehicle delivery schedule.
+
+ Salesperson-wise performance.
+
+Information access
+
+ Customer leads and enquiry history.
+
+ Model and variant stock availability.
+
+ Booking and cancellation status.
+
+ Salesperson performance.
+
+ Finance, insurance and RTO status.
+
+ Discount and scheme details.
+
+Authority
+
+ Assign leads to sales executives.
+
+ Approve normal discounts within limits.
+
+ Approve test drives and booking changes.
+
+ Reassign enquiries.
+
+ Escalate special discounts.
+
+ Review salesperson performance.
+
+Should not independently modify accounting ledgers or manufacturer purchase costs.
+
+ 5\. Sales Executive
+
+![AegisCovenant | It's Time to Expect More!](https://images.openai.com/static-rsc-4/RMIw8R9l42_FElPIE-ifYKCjulWGFo0Axd9Immxj5rukYSesEZVJDFPT-IzTvhjIG_gqBDfCVJUiIIm8FXWF-v1FxwupW44i7Xixq266HTC1XvHnkqE3aKRWEbIOCuVaxXCnhcT4h7AD3UReii-PNpIXfTcs-umdhhEUmhPqfywELsAKsbuemVAYJaWJvvbU?purpose=fullsize)
+
+Typical person: Customer-facing sales employee. Often comfortable with Android apps but may not be comfortable with complicated ERP terminology.
+
+Usual device: Android smartphone or dealership-provided tablet.
+
+UI design: Simple mobile sales app
+
+The home screen should have large, easy-to-understand actions:
+
+New Enquiry
+
+Follow-up
+
+Test Drive
+
+Booking
+
+Information access
+
+ Their own assigned leads.
+
+ Customer contact details and enquiry preferences.
+
+ Vehicle models, variants, prices and available stock.
+
+ Test-drive availability.
+
+ Booking and delivery status.
+
+ Customer document collection status.
+
+Authority
+
+ Create enquiries and follow-ups.
+
+ Register test drives.
+
+ Create booking requests.
+
+ Upload customer documents.
+
+ Submit discount requests.
+
+ Update lead status.
+
+Restrictions
+
+ Cannot independently approve discounts beyond their limit.
+
+ Cannot edit final vehicle purchase cost.
+
+ Cannot issue final tax invoices unless specifically authorised.
+
+ Cannot confirm receipt of money merely because a customer says payment has been made.
+
+UI requirement: Very little typing. Use camera scanning, dropdowns, saved customer details, voice notes and quick actions.
+
+ D. Service workshop and warranty
+
+ 6\. Service Manager
+
+![SALIMATH ENGINEERS](https://images.openai.com/static-rsc-4/gVG5jEwNC3FKDF4WZDfroGekJ-eltZ3Thb0pxvpmOaQTU77aJfzFGGBAOeLuIzXmDWkDsOYFEGdWVoNce4b-HAZ1KtLIcVUDxDFfrfN432Ilc52I7mMYH0APAHCL_f-DZPulWTG_XTZxHsjnzBzozqQfiSVXkHnsQTaQ6yIl95GKqNtkPXT3clyfa8aIu-2t?purpose=fullsize)
+
+Typical person: Technically experienced workshop professional with management responsibilities.
+
+Usual device: Android smartphone/tablet plus desktop.
+
+UI design: Workshop Operations Board
+
+A visual board is better than a conventional accounting-style table.
+
+Workshop job status
+
+Vehicle received
+
+8
+
+Under repair
+
+14
+
+Waiting for parts
+
+5
+
+Ready for delivery
+
+11
+
+Illustrative job counts and progress bars, not actual dealership data.
+
+Information access
+
+ All workshop job cards.
+
+ Vehicle service history.
+
+ Free-service and warranty eligibility.
+
+ Labour operations and technician assignments.
+
+ Parts availability and consumption.
+
+ Workshop revenue and productivity.
+
+ Customer complaints and repeat repairs.
+
+Authority
+
+ Assign service advisors and technicians.
+
+ Allocate work bays.
+
+ Approve estimates within limits.
+
+ Approve labour and parts adjustments within limits.
+
+ Reopen jobs under controlled conditions.
+
+ Approve quality inspection and delivery readiness.
+
+ Escalate warranty exceptions.
+
+ 7\. Service Advisor
+
+![Best Bikes for Daily Commute India 2026 - SellBikes](https://images.openai.com/static-rsc-4/GAdeK7uKoUoz-EVmkOcn0vOLK1tbEJS8bnYlKlfO76H6MmkEI0Am0B99oyci5qg5Jrpw58BZZob0d4OHxYk0gJ8ptriZOOIFZKkEIP2j9Kl585183pdVFrlIO27fDLf2JIUeyT9Jx5-o5zFx1Zl9q1WeyOY02KQnpnUG3gv55Pzjjo-ioHK8GoNt3HsM06nU?purpose=fullsize)
+
+Typical person: Customer-facing service employee. Needs communication skills and basic vehicle knowledge.
+
+Usual device: Android tablet or smartphone at the service reception desk; desktop optional.
+
+UI design: Customer and Job Card Workbench
+
+The advisor's workflow should be guided step by step:
+
+ Search customer by mobile number, registration number, VIN or chassis number.
+
+ Verify vehicle details and odometer.
+
+ Check service history and free-service eligibility.
+
+ Record customer complaint.
+
+ Create job card.
+
+ Prepare estimate and obtain customer approval.
+
+ Assign work to technicians.
+
+ Monitor repair status.
+
+ Complete customer billing and delivery coordination.
+
+Information access
+
+ Customer contact details.
+
+ Vehicle history and warranty status.
+
+ Service entitlements.
+
+ Previous complaints and repair records.
+
+ Parts and labour pricing.
+
+ Technician availability.
+
+ Job card status.
+
+Authority
+
+ Create and update job cards.
+
+ Record customer complaints.
+
+ Prepare estimates.
+
+ Request customer approval.
+
+ Assign work, subject to workshop rules.
+
+ Request parts.
+
+ Update customer communication.
+
+ Mark a job ready for inspection.
+
+Restrictions
+
+ Cannot mark warranty claims approved on behalf of TVS.
+
+ Cannot issue unapproved discounts.
+
+ Cannot independently confirm payment.
+
+ Cannot alter completed accounting entries.
+
+ 8\. Technician
+
+![Bike Service in Pune | Doorstep Bike Mechanic at Home - BikeFix](https://images.openai.com/static-rsc-4/WZ90b6Ol03icIgeGVLxMSsPwJ7DUPpiD10djREfOt7_rTzJKY8-o8seZpoSxDsJSyKgc3um0m1mnD-dHpPa03He1nZ7sMIwV_99mULfZmCyqCJ8VFGJlMfPa5sLt8rskGM8DW4JSFvGlGQ0OD9cpjv2MGRBRC0TI_iWqZ8RInCAn0xt4lQ0T9_t3jsKY_scr?purpose=fullsize)
+
+Typical person: Mechanic, technician or trained workshop employee. May have limited computer skills and be working with greasy hands.
+
+Usual device: Shared workshop tablet, rugged Android device or low-cost smartphone.
+
+UI design: Extremely simple technician interface
+
+Do not give a technician the full ERP menu.
+
+My assigned jobs
+
+Technician view
+
+Job JC-1048
+
+ TVS Apache
+
+Vehicle number: CG-XX-1234
+
+Customer complaint: Engine noise
+
+In progressAssigned to me
+
+Start JobReport Work Completed
+
+Illustrative screen. Buttons are inactive in this example.
+
+Information access
+
+ Assigned job cards only.
+
+ Customer complaint and relevant vehicle details.
+
+ Approved repair instructions.
+
+ Required parts.
+
+ Labour operation instructions.
+
+ Technical notes and service history relevant to the repair.
+
+Authority
+
+ Start assigned work.
+
+ Record diagnosis and repair activity.
+
+ Record labour completion.
+
+ Request parts.
+
+ Report additional repair requirements.
+
+ Upload photographs or videos.
+
+ Mark assigned tasks complete.
+
+Restrictions
+
+ Cannot change customer billing.
+
+ Cannot approve parts consumption outside authorised limits.
+
+ Cannot edit stock quantities.
+
+ Cannot change warranty eligibility.
+
+ Cannot close a job card or approve its invoice.
+
+Important design decision: Allow the service advisor or supervisor to record work against a mechanic without a login. But the technician should still have a unique employee ID. If a mechanic later receives a login, their previous work history should remain linked to the same ID.
+
+ 9\. Warranty Executive
+
+![Cara Klaim Garansi Motor Honda](https://images.openai.com/static-rsc-4/wyejaf5fbY_GHjzfjzcump_NJtx5IxCd6Xpt3L5wNwuCYkTYL2xShHQX2IrL7DSTmdpNbJVykK1YbciK68OEUgimIxPsKfIZezlaZHToXvdZmBefvuRhf_D2i_OSc55TXeJLL9XqMjY8ZvQ3Z28bcmS3qTx29UypxXDK1FP0tcQOvm9Raa64vFjfpfG1g_1H?purpose=fullsize)
+
+Typical person: Documentation-oriented employee who understands warranty policies, service procedures and claim submission.
+
+Usual device: Desktop/laptop; Android smartphone for workshop photographs and field coordination.
+
+UI design: Warranty Claim Management
+
+The home screen should prioritise claim status:
+
+ Draft claims.
+
+ Claims awaiting documents.
+
+ Submitted claims.
+
+ Claims under review.
+
+ Approved claims.
+
+ Rejected claims.
+
+ Claims awaiting payment.
+
+ Defective parts awaiting return.
+
+Information access
+
+ Warranty job cards.
+
+ Vehicle sale and warranty information.
+
+ Parts and labour claims.
+
+ Manufacturer warranty rules and codes.
+
+ Claim submissions and acknowledgements.
+
+ Claim settlement and rejection details.
+
+ Supporting photographs and documents.
+
+Authority
+
+ Prepare warranty claims.
+
+ Validate supporting documents.
+
+ Submit claims.
+
+ Respond to queries.
+
+ Record claim approvals and rejections received from TVS.
+
+ Prepare appeals.
+
+ Reconcile claim settlements.
+
+Restrictions
+
+ Cannot manufacture or change manufacturer approvals.
+
+ Cannot change original job card history.
+
+ Cannot record a claim as paid until supported by payment or settlement evidence.
+
+ Cannot independently alter stock or financial ledgers.
+
+ E. Spare parts
+
+ 10\. Parts Manager
+
+![Repuestos de Motocicletas en Medellín - Calidad Garantizada | Moto Medellin](https://images.openai.com/static-rsc-4/E9tv663tcj1bHduXmGTWkUm8ZJqxAAUsyx-svA0cmbc_zocJnlSAVbNXxV5RULPlEYFFyJ0CuNflrIhGe8uguutqnPYZ5BuAINHxJliFa6K9zc5Jt1cuR5yUv310A4NldJerAA-nOnwKlA9XWQII7JLBDtXavpKi9-igh18ViJa8--YZ3MiUx6xnxvg-ejaB?purpose=fullsize)
+
+Typical person: Experienced inventory and spare-parts professional with product knowledge.
+
+Usual device: Desktop at parts counter, Android tablet or smartphone for stock checks.
+
+UI design: Parts Inventory and Procurement Dashboard
+
+The main screen should include:
+
+ Current stock value.
+
+ Fast-moving and slow-moving parts.
+
+ Stock below reorder level.
+
+ Pending purchase orders.
+
+ Pending goods receipts.
+
+ Parts reserved for job cards.
+
+ Parts issued today.
+
+ Supplier outstanding.
+
+ Stock adjustment requests.
+
+Information access
+
+ Complete spare-parts catalogue.
+
+ Part numbers, descriptions and compatible models.
+
+ Stock quantities and locations.
+
+ Purchase prices and supplier details.
+
+ Sales and consumption history.
+
+ Reorder levels and ageing.
+
+ Parts movement history.
+
+Authority
+
+ Create purchase requisitions.
+
+ Prepare purchase orders.
+
+ Approve routine parts issues within limits.
+
+ Request stock transfers.
+
+ Approve returns within limits.
+
+ Recommend stock adjustments.
+
+ Manage reorder levels.
+
+Restrictions
+
+ Cannot independently approve large stock write-offs.
+
+ Cannot change purchase invoices after posting.
+
+ Cannot change accounting valuation without a controlled adjustment process.
+
+ 11\. Storekeeper
+
+![Garage & Auto Workshop Software Tanzania | Tawala](https://images.openai.com/static-rsc-4/34Zm_XVXsYX5sz8DKl6PgU4YvBBk3qW64G6cP5ls-fUkgrc835gqoa4iFHTmMl3VK33FGoJHjMrjGKmNY13rYYSEUQrpn-pIw9WOIsICaex7NNiIrIvC1qKg7FNCK7JgNq8X_X8mcXq1vn51IeUp2Swbt-x1ZpnBCNPRwRm9J8IGji7gsV5Iww5VNLJ1dR9v?purpose=fullsize)
+
+Typical person: Warehouse or store employee. Needs fast, practical workflows rather than complicated financial information.
+
+Usual device: Android phone/tablet with barcode scanner, or dedicated Bluetooth scanner.
+
+UI design: Scan-first Inventory App
+
+Main actions:
+
+ Receive goods.
+
+ Scan part number.
+
+ Verify quantity.
+
+ Put away stock.
+
+ Issue parts.
+
+ Return parts.
+
+ Transfer stock.
+
+ Report damaged items.
+
+Information access
+
+ Part number and description.
+
+ Storage location.
+
+ Available quantity.
+
+ Incoming purchase order.
+
+ Parts issue request.
+
+ Reserved quantity.
+
+ Return and damage instructions.
+
+Authority
+
+ Record physical goods receipt.
+
+ Record stock movement.
+
+ Pick and issue parts against approved requests.
+
+ Record returns.
+
+ Report discrepancies.
+
+ Record damage and shortages for approval.
+
+Restrictions
+
+ Cannot change purchase prices.
+
+ Cannot approve their own stock adjustments.
+
+ Cannot modify supplier balances.
+
+ Cannot approve their own purchase orders.
+
+UI recommendation: Large buttons, camera scanning, offline queue, minimal text input and audible confirmation.
+
+ F. Accounts and cash
+
+ 12\. Accounts Manager
+
+![Bombay HC: Resumption of Probe into Shivkrupa Sahakari Patpedhi's Alleged Financial Misconduct](https://images.openai.com/static-rsc-4/wbG86N3xigmzmIuS2ebqOzwmHIACGquwG0-VTSZgBXxoOn1Gs8x8OnS3PWH0Oadzh9cWRuPycFntDIVtaOh-V1eD2rwc9U55YfWPqnsXKzq79vdiUUkrJFeECx6olV1OoYd8QbyrqIVZRIlDY6FxHBjl90MBmBTSdJ5h5L6kgvFUGP25HgK9W06TITcUlKvj?purpose=fullsize)
+
+Typical person: Experienced accountant or finance professional managing dealership accounts and compliance.
+
+Usual device: Desktop/laptop, sometimes Android phone for alerts and approvals.
+
+UI design: Financial Control Centre
+
+The accounts manager needs a comprehensive financial interface.
+
+Information access
+
+ General ledger.
+
+ Trial balance.
+
+ Profit and loss.
+
+ Balance sheet.
+
+ Cash flow.
+
+ GST registers and reconciliation.
+
+ Bank reconciliation.
+
+ Manufacturer current account.
+
+ Customer and supplier outstanding.
+
+ Payroll summaries.
+
+ Warranty and free-service recoveries.
+
+ Inventory valuation.
+
+Authority
+
+ Review accounting vouchers.
+
+ Approve routine journal entries within limits.
+
+ Manage accounting periods and reconciliation.
+
+ Approve payment requests within delegated limits.
+
+ Prepare GST reports.
+
+ Review receivables and payables.
+
+ Close accounting periods subject to owner-level controls.
+
+Restrictions
+
+ Cannot bypass approval limits.
+
+ Cannot erase posted transactions.
+
+ Cannot silently alter previous-period financial results.
+
+ Cannot approve a payment that they personally initiated if segregation of duties requires another approver.
+
+ 13\. Accountant
+
+![GST & E-Invoice Connector | SAP GST Integration Solution | ZeOpto IT Services](https://images.openai.com/static-rsc-4/73Q9H7wcy637y0BbDvJ2I1QtQHkbDLJJapoEVQ5OQoE0KnjbVwNGw3mcW0zAo165_6COhgVnWxtk9R4JDboSZ85XbyHKGmAqkLjIr1HlByRBAqk3i0hNeW6fbFzEjkrDn8SUssREnWJNJkoNgk3qiwjCXSmZ_3j3_YPfU9OGFm_WyiUqI4G5OodECgiFRuwg?purpose=fullsize)
+
+Typical person: Accounts assistant or accountant familiar with GST, invoices, vouchers and bank entries.
+
+Usual device: Desktop/laptop with keyboard, mouse, printer and document scanner.
+
+UI design: Accounting Workbench
+
+The accountant needs efficient transaction entry and reconciliation.
+
+Main sections:
+
+ Sales vouchers.
+
+ Purchase vouchers.
+
+ Receipt vouchers.
+
+ Payment vouchers.
+
+ Contra vouchers.
+
+ Journal vouchers.
+
+ Bank reconciliation.
+
+ GST reconciliation.
+
+ Supplier/customer ledgers.
+
+ Daybook and cashbook.
+
+Information access
+
+ Relevant operational invoices and receipts.
+
+ Purchase invoices and GRNs.
+
+ Supplier and customer ledgers.
+
+ Tax classifications and GST details.
+
+ Payment evidence.
+
+ Bank statements.
+
+ Accounting rules and voucher history.
+
+Authority
+
+ Create accounting vouchers.
+
+ Record receipts and payments.
+
+ Enter purchase invoices.
+
+ Reconcile bank entries.
+
+ Prepare GST data.
+
+ Raise correction requests.
+
+ Submit journals for approval.
+
+Restrictions
+
+ Cannot approve their own high-value payments.
+
+ Cannot delete posted vouchers.
+
+ Cannot independently alter closed-period entries.
+
+ Cannot change inventory quantities directly through accounting.
+
+ 14\. Cashier
+
+![Hero MotoCorp focuses on premium segment, connect with youth | Autocar Professional](https://images.openai.com/static-rsc-4/pYEUPnMWRTzN_fbC-HwNrxYvLbFdRyZd6bN7FZ1qwrAbXD9KziVZhEY79tO0Ie6sDu1A_bwmS353SJeu0u8cCF-ZA-JzPx0FEOHLKnKYNSGkYHeIM976ZvG-qZYsRYYATP4ARnBHXeBxAxqLd7LeJwhCmVqvqlRmEpBrXyx0S0N3rP3hbK7NrKzYDAaLU3Q9?purpose=fullsize)
+
+Typical person: Cash-counter employee who receives and records payments.
+
+Usual device: Desktop POS or Android tablet, cash drawer, receipt printer and payment terminal.
+
+UI design: Payment Counter
+
+The interface should be transaction-oriented and very simple.
+
+ Search invoice or job card.
+
+ Receive cash.
+
+ Record UPI/card/bank payment.
+
+ Print receipt.
+
+ View payment status.
+
+ Close cash counter.
+
+ Submit cash handover.
+
+Information access
+
+ Amount due.
+
+ Invoice details.
+
+ Customer name.
+
+ Accepted payment modes.
+
+ Existing receipts.
+
+ Outstanding balance.
+
+ Cash drawer balance.
+
+Authority
+
+ Receive payments.
+
+ Generate receipts.
+
+ Record payment references.
+
+ Perform cash closing.
+
+ Prepare cash handover.
+
+ Report cash discrepancies.
+
+Restrictions
+
+ Cannot independently change invoice value.
+
+ Cannot approve discounts.
+
+ Cannot delete receipts.
+
+ Cannot mark unverified UPI transactions as successful.
+
+ Cannot modify customer or supplier ledgers.
+
+Important: Payment verification should be integrated with bank/payment gateway evidence wherever available. A screenshot or customer claim should not be sufficient to mark a UPI payment as confirmed.
+
+ G. Audit
+
+ 15\. CA / Auditor — Internal audit profile
+
+![Chartered Accountant in Gurgaon: Choose the Right CA Firm for Your Business | Acumen Financial Solutions](https://images.openai.com/static-rsc-4/1jzdOVpTdPzEEmUGMrda8YASHVndq95QmudA38mXY3oOn-wuOtGh2-dYGU9L7LQeO_-OZAh6Zn096fVgtGtgVfsP1XS4iNnPIsV6zQlUV452YaaEdh_KxpEweVJLcwEdrXh_RDmgAkwkWF-zZDM8bNOCjVwJs7yshlfg07FeObPdFEf8f2XjoQpYzHJV8tuu?purpose=fullsize)
+
+Typical person: Chartered accountant, internal auditor or qualified audit employee.
+
+Usual device: Laptop/desktop; tablet for document review.
+
+UI design: Audit and Compliance Workspace
+
+Main sections:
+
+ Audit dashboard.
+
+ Ledger inspection.
+
+ Voucher inspection.
+
+ GST records.
+
+ Bank reconciliation.
+
+ Stock reconciliation.
+
+ User activity logs.
+
+ Approval history.
+
+ Exception reports.
+
+ Exportable audit schedules.
+
+Information access
+
+ Read-only accounting records.
+
+ Invoice and voucher attachments.
+
+ Audit trails.
+
+ Stock movement history.
+
+ User activity history.
+
+ Approval records.
+
+ Tax and compliance reports.
+
+Authority
+
+ View and download permitted records.
+
+ Add audit observations.
+
+ Raise queries.
+
+ Request explanations and supporting documents.
+
+ Mark audit findings as resolved after verification.
+
+Restrictions
+
+ No transaction creation or editing.
+
+ No payment approval.
+
+ No stock adjustment.
+
+ No alteration of audit history.
+
+ 3\. External participants — 7 roles
+
+External participants should not see the dealership's complete internal system. Each should get a dedicated portal based on its relationship with the dealership.
+
+ 16\. Customer
+
+![service](https://images.openai.com/static-rsc-4/1KMOv9pBeAGgYPmRudhBgJ-s7zwnUD5c6KbPv-Jxux9cKlfTGT6lNiX3GYVL7BI4psIwCvey7Mpbxrs9aHyGQj7QcaVXVAfEokGugysRl1S80q-1eI-jurL81UKHzQ0vl9Hcn4FnHrtL75saqVhS2-xBElEG--4ymX6rKQr2K8PQug7wL2HwP1gePee5ocel?purpose=fullsize)
+
+Typical person: Motorcycle owner or prospective buyer, with varying levels of digital literacy.
+
+Usual device: Android smartphone; occasionally a basic phone using SMS/WhatsApp links.
+
+UI design: Customer Self-Service App / Web Portal
+
+The customer should not have to install a heavy dealership application just to check an invoice.
+
+My vehicle
+
+![TVS Motor](https://images.openai.com/static-rsc-4/xp6Ix3WHd3pbhMvi3nWAzgrj9MkcBrt_ur5W5U3VqwWS7k3kMo5Inc_MsqqVMBq124MDwxbEpeV47lY7w0tlTGog376Gs6GkGphY-41YHo122H9AJYwu1Hn6ymBPCznXtx4SUiw9TJZS7ArRoUxIp9CWKS6sufUBYGqDGV6oZBPZEZ-2B_h6Vn5NuJfeVvsK?purpose=fullsize)
+
+My TVS Motorcycle
+
+Registration / vehicle details
+
+Warranty status available
+
+Book Service
+
+My Invoices
+
+Service History
+
+Contact Dealer
+
+Information access
+
+ Their own vehicle details.
+
+ Service history.
+
+ Warranty status and service entitlement.
+
+ Invoices and payment receipts.
+
+ Appointments.
+
+ Repair estimate and approval requests.
+
+ Complaint status.
+
+ Insurance renewal reminders, where consented.
+
+Authority
+
+ Request appointments.
+
+ Approve or reject estimates.
+
+ Confirm vehicle handover.
+
+ Raise complaints.
+
+ Update their contact details.
+
+ Download their documents.
+
+Restrictions
+
+ Cannot access another customer's information.
+
+ Cannot change service records.
+
+ Cannot edit invoices.
+
+ Cannot mark payments as received.
+
+ Cannot access dealership internal costs or margins.
+
+Best approach: Use OTP login and a secure web link. A customer should be able to view an estimate or approve a repair without installing an app.
+
+ 17\. Finance Company
+
+![Two Wheeler Loan: पहली बार टू-व्हीलर लोन से बाइक या स्कूटी खरीदने जा रहे हैं? इन चीजों को ध्यान रखना गलती से भी ना करें मिस - two wheeler loan guide things to keep in mind  -](https://images.openai.com/static-rsc-4/xodJjRYA80z8ikyC5hwVA8gkuVlj1ERBRDdnGGiqGEjQeE4GQjDK5aAy8T0A07dOskYM0-ZxXmpIYtKCGkMEe4Ec89kYzvXAqJg-NvBcjJe-N0H02pG0UO31gFJkxMVTjirT9fLmAVUxq2oOBchW83u2jAjU1ffaS6pPCMECg0NBDEtTgReGe6Bv60VLQoZM?purpose=fullsize)
+
+Typical person: Loan processing executive, credit officer or disbursement officer.
+
+Usual device: Desktop/laptop; secure mobile portal for approvals.
+
+UI design: Finance Partner Portal
+
+Main sections:
+
+ Loan applications.
+
+ Customer documentation.
+
+ Application status.
+
+ Sanction details.
+
+ Disbursement status.
+
+ Pending dealership documents.
+
+ Loan cancellation and refund cases.
+
+Information access
+
+ Customer and vehicle information relevant to the loan.
+
+ Vehicle invoice amount.
+
+ Down payment confirmation where appropriately shared.
+
+ Loan amount and sanction status.
+
+ Disbursement reference.
+
+ Required documents.
+
+Authority
+
+ Update application status.
+
+ Record loan sanction.
+
+ Confirm disbursement.
+
+ Request documents.
+
+ Report rejection or cancellation.
+
+ Reconcile finance disbursement.
+
+Restrictions
+
+ No access to dealership P&L.
+
+ No access to unrelated customers.
+
+ No authority to edit vehicle sales invoices or dealership books.
+
+ 18\. Insurance Company
+
+![Insurance brokers, agents account for nearly 80% of new motor and health policies, says report](https://images.openai.com/static-rsc-4/sQSN_KLHFNei1lVn61AwT_Jx6ZMkS8ZmUxTdzOAnlwrSHe7RHlZpBakxbDm4GgWtvnzHUBlRDHB2CJstEg8wv1Qcq4q7TTxWiqP76gjoZ5TSEgHp_871cY5sNA4FYc6QIKgY6zM-rucpy-AIRC54oRtn-5HL0HljY3Ay---aLSRjZ5BRUdUe-GMljtv9fBbi?purpose=fullsize)
+
+Typical person: Insurance desk executive, insurer representative or authorised insurance agent.
+
+Usual device: Desktop/laptop, Android phone for document photographs and communication.
+
+UI design: Insurance Coordination Portal
+
+Main sections:
+
+ New insurance requests.
+
+ Vehicle and customer details.
+
+ Quote and premium.
+
+ Policy issuance.
+
+ Policy document upload.
+
+ Renewal reminders.
+
+ Policy corrections.
+
+ Insurance claim coordination, if included in scope.
+
+Information access
+
+ Customer details relevant to policy issuance.
+
+ Vehicle model, chassis and registration information.
+
+ Insured declared value and selected coverage.
+
+ Premium and policy status.
+
+ Renewal dates.
+
+Authority
+
+ Submit quotes.
+
+ Issue or upload policy documents through authorised integrations.
+
+ Update policy status.
+
+ Request missing documents.
+
+ Coordinate renewal and corrections.
+
+Restrictions
+
+ No access to unrelated dealership financial data.
+
+ No authority to change vehicle invoice values.
+
+ No access to other insurer's policy information.
+
+ 19\. TVS Manufacturer
+
+![Kfz-Rechtsanwälte für Autohändler | Die Autohauskanzlei](https://images.openai.com/static-rsc-4/fuf2eblVtYcAql4kqqcj9L4UkVoQFzLCmSG9TTI8oSllGCJhUW5sCXsHI9-0QhAq9SojT4uwpt5wKZUoon7DSCgN8_sYWSd8v0Kub6lqfH7veTOnnwC83_skabHJ7ISyAEgfNGlmHa-JYef8tXubTXdhsLTF0OJmhaaQuMC-TL5LXAcbMrAGakjeQ5G-xJsD?purpose=fullsize)
+
+Typical person: Manufacturer's area manager, regional manager, warranty officer, parts representative or accounts representative.
+
+Usual device: Laptop/desktop, sometimes company smartphone.
+
+UI design: Manufacturer Integration Portal
+
+This is one of the most important external interfaces because it interacts with vehicle procurement, warranty, service entitlements and manufacturer settlements.
+
+I would divide it into separate sub-portals or permission groups:
+
+| Manufacturer function | Information available                                              |
+| --------------------- | ------------------------------------------------------------------ |
+| Vehicle supply        | Purchase orders, vehicle allocation, dispatch, VIN/chassis details |
+| Parts supply          | Parts orders, dispatch, invoices, returns                          |
+| Warranty              | Claims, documents, status, approvals, rejection                    |
+| Free service          | Entitlements, eligible jobs, claims, recovery                      |
+| Accounts              | Manufacturer ledger, invoices, credit/debit notes, settlements     |
+| Dealer relationship   | Targets, scheme performance and operational communications         |
+
+Authority
+
+ Confirm vehicle allocation and dispatch.
+
+ Publish manufacturer-side order status.
+
+ Review warranty claims.
+
+ Approve or reject claims under authorised manufacturer workflows.
+
+ Provide scheme and incentive information.
+
+ Confirm settlements and credit notes.
+
+Restrictions
+
+ Manufacturer users should only access their authorised dealership relationship and assigned functions.
+
+ They should not have unrestricted access to customer information or dealership-wide accounts.
+
+ They should not edit dealership accounting transactions directly.
+
+Critical design decision: Do not make TVS's portal a single all-powerful external login. Manufacturer users should have different permissions for warranty, parts, vehicle supply and accounts.
+
+ 20\. CA / Statutory Auditor — External profile
+
+![CA in Gurugram | GST, Income Tax & Customs Consultant](https://images.openai.com/static-rsc-4/oKZrqWfzb4tAl6LVBX0BcSl_Waw5eLe4JgSTknO4vtJ4PTZVeIJ72CcqsTfxsh23SwaYL9cGIhBtWBF9WvmBMS_Iq3r3lfhy1LnV5bLolkogjNVsG7nqD-Z5eJ3SFTnScNptV9KhkUZcWDRLQDkBLo_IUBcK243RntkRpJYItysyL2Og1F-8C_P1zm65UPOD?purpose=fullsize)
+
+Typical person: Independent CA firm employee, audit partner or statutory auditor.
+
+Usual device: Laptop/desktop.
+
+UI design: External Audit Portal
+
+Main sections:
+
+ Period-wise financial statements.
+
+ General ledger.
+
+ Trial balance.
+
+ GST reports.
+
+ Purchase and sales registers.
+
+ Bank reconciliation.
+
+ Voucher attachments.
+
+ Audit trail.
+
+ Document request list.
+
+ Export reports.
+
+Information access
+
+ Only the periods, branches and records authorised for the audit.
+
+ Relevant accounting records and supporting documents.
+
+ Read-only activity and approval history.
+
+Authority
+
+ View and export records.
+
+ Raise audit queries.
+
+ Request documents.
+
+ Record audit observations.
+
+Restrictions
+
+ No transaction modification.
+
+ No operational approvals.
+
+ No access outside the agreed audit scope.
+
+ Access automatically expires after the audit engagement or authorised period.
+
+Security: External CA access should require explicit dealership authorisation, MFA and an audit log.
+
+ 21\. Authorised Sub-Dealer
+
+![THIRUMALA TVS KOLLAPUR, Nagarkurnool, Telangana. Used Bike Dealer Address and Details - Bikes4Sale](https://images.openai.com/static-rsc-4/vOESZUq2dmRBPAeCB6xgb5O6sho15VSnI0x5RWZLIkskseJoLQvss8wpW219GyBRUq0cCmnsAdbx4-Te4kYhI4QDZ-jMGxBtRBfb-ZdWLcH2yWIlOr4vcuX3RsNgCsXLtqmhubXmQWDVHCTk32RY51_2KYfiFNBe-Unm_gH_tkXIqNY4beA1Asy_jRz0-XU3?purpose=fullsize)
+
+Typical person: Smaller dealership owner, proprietor or authorised sales employee.
+
+Usual device: Android smartphone; sometimes desktop.
+
+UI design: Sub-Dealer Business Portal
+
+Main sections:
+
+ Vehicle availability.
+
+ Vehicle allocation requests.
+
+ Order status.
+
+ Parts ordering.
+
+ Delivery and dispatch.
+
+ Invoice and payment status.
+
+ Outstanding balance.
+
+ Return and damage requests.
+
+Information access
+
+ Their own orders and allocations.
+
+ Vehicle model and variant availability.
+
+ Their own purchase prices and invoices.
+
+ Parts catalogue and availability.
+
+ Dispatch and delivery status.
+
+ Their own outstanding balance.
+
+Authority
+
+ Place vehicle orders.
+
+ Request vehicle allocation.
+
+ Place spare-parts orders.
+
+ Confirm receipt of goods.
+
+ Raise shortage/damage claims.
+
+ View their account statement.
+
+Restrictions
+
+ Cannot view the principal dealership's overall stock or margin.
+
+ Cannot access other sub-dealers' accounts.
+
+ Cannot modify purchase invoices.
+
+ Cannot approve their own credit limit.
+
+ 22\. Local Spares Supplier
+
+![Khivraj KTM Spares price | Geniune KTM Spares in Chennai](https://images.openai.com/static-rsc-4/EoIngRWIl9dF7nX6f7bcrf5JmLe-giVSikaCsMQctKNyZGLcRMITaapG2CTCEd1o2cZztmbWxGih3yVXFFFtzevqKasdYmexnx5oc8PGu503orVvKrW8mCty1EXblvHA3F63ph5J_BUb5Nxsy2KXCHfliLT_sywpZ6dRZ6zG67T2iWfcVlIBXj3dKtpfWJBf?purpose=fullsize)
+
+Typical person: Local wholesaler, distributor, supplier or supplier's billing employee.
+
+Usual device: Android smartphone; desktop for billing and account statements.
+
+UI design: Supplier Portal
+
+Main sections:
+
+ Purchase orders received.
+
+ Order acceptance.
+
+ Supply status.
+
+ Invoice submission.
+
+ Goods receipt status.
+
+ Shortage and return requests.
+
+ Payment status.
+
+ Supplier ledger statement.
+
+Information access
+
+ Their own purchase orders.
+
+ Part descriptions and quantities.
+
+ Delivery requirements.
+
+ Goods receipt confirmation.
+
+ Their own invoices and payment status.
+
+Authority
+
+ Accept or reject purchase orders.
+
+ Confirm dispatch.
+
+ Submit invoices.
+
+ Upload delivery documents.
+
+ Raise payment queries.
+
+ View their own outstanding balance.
+
+Restrictions
+
+ Cannot modify GRNs.
+
+ Cannot change dealership stock.
+
+ Cannot access other suppliers' information.
+
+ Cannot approve payments.
+
+ 4\. Device strategy: Who should use which interface?
+
+This is where the ERP can become genuinely user-friendly. The same system should support mobile, tablet and desktop, but the interface should adapt to the work.
+
+Android smartphone
+
+Mobile-first
+
+Sales Executives, Technicians, Storekeepers, Cashiers (where appropriate), Customers, Sub-Dealers, Suppliers.
+
+Large touch targets, camera scanning, voice input, short workflows, offline operation.
+
+Android tablet
+
+Workflow-first
+
+Service Advisors, Service Managers, Workshop Technicians, Parts Counter, Showroom reception.
+
+Split-screen job cards, larger forms, status boards, vehicle inspection and photo capture.
+
+Desktop / laptop
+
+Data-intensive
+
+Accounts Manager, Accountant, Warranty Executive, Parts Manager, Auditor, General Manager and Platform Administrator.
+
+Multi-column tables, bulk processing, reconciliation, reports, exports and document handling.
+
+ Recommended device allocation
+
+| Role                | Primary device           | Secondary     |
+| ------------------- | ------------------------ | ------------- |
+| Super Administrator | Laptop/desktop           | Smartphone    |
+| Dealer Owner        | Smartphone               | Laptop        |
+| General Manager     | Laptop/desktop           | Smartphone    |
+| Sales Manager       | Smartphone               | Desktop       |
+| Sales Executive     | Smartphone               | Tablet        |
+| Service Manager     | Tablet                   | Desktop       |
+| Service Advisor     | Tablet                   | Smartphone    |
+| Technician          | Shared Android device    | None required |
+| Warranty Executive  | Desktop                  | Smartphone    |
+| Parts Manager       | Desktop                  | Tablet        |
+| Storekeeper         | Android device + scanner | Desktop       |
+| Accounts Manager    | Desktop                  | Smartphone    |
+| Accountant          | Desktop                  | None required |
+| Cashier             | POS desktop/tablet       | None required |
+| Internal Auditor    | Laptop                   | Tablet        |
+| Customer            | Smartphone/web           | SMS link      |
+| Finance Company     | Laptop/web               | Smartphone    |
+| Insurance Company   | Laptop/web               | Smartphone    |
+| TVS Manufacturer    | Laptop/web               | Smartphone    |
+| External CA         | Laptop/web               | None required |
+| Sub-Dealer          | Smartphone               | Desktop       |
+| Supplier            | Smartphone               | Desktop       |
+
+For low-cost dealership hardware, the mobile application should be usable on entry-level Android phones. In particular, avoid requiring a powerful phone for mechanics, storekeepers or sales executives. The system should support offline work, local storage, synchronisation and lightweight screens. This also fits the existing 2GB Android and low-connectivity constraints in the Retail OS design.
+
+ 5\. Information and authority matrix
+
+The role descriptions above explain the individual screens. This matrix gives the system-level access model.
+
+Legend:
+
+ F — Full access within the authorised dealership/branch scope.
+
+ R — Read access.
+
+ C — Create or submit.
+
+ A — Approve or authorise.
+
+ S — Scoped access to their own records or relationship.
+
+ — — No routine access.
+
+| Role                 | Sales | Workshop | Parts | Accounts | Reports            | Approvals          |
+| -------------------- | ----- | -------- | ----- | -------- | ------------------ | ------------------ |
+| Platform Super Admin | —     | —        | —     | —        | Technical          | Platform only      |
+| Dealer Owner         | F     | F        | F     | F        | F                  | F                  |
+| General Manager      | R     | F        | F     | R        | F                  | Delegated          |
+| Sales Manager        | F     | —        | —     | Limited  | Sales              | Sales              |
+| Sales Executive      | C/S   | —        | —     | —        | Own                | Requests           |
+| Service Manager      | —     | F        | R     | Limited  | Workshop           | Workshop           |
+| Service Advisor      | —     | C/S      | C/S   | Limited  | Own jobs           | Requests           |
+| Technician           | —     | S        | C/S   | —        | Own jobs           | —                  |
+| Warranty Executive   | —     | S        | S     | R/S      | Warranty           | Claims             |
+| Parts Manager        | —     | R        | F     | R/S      | Parts              | Parts              |
+| Storekeeper          | —     | —        | C/S   | —        | Stock activity     | —                  |
+| Accounts Manager     | R     | R        | R     | F        | F                  | Financial          |
+| Accountant           | R     | R        | R     | C        | Accounting         | Requests           |
+| Cashier              | R     | R        | —     | C/S      | Cash               | Cash closing       |
+| Internal Auditor     | R     | R        | R     | R        | R                  | —                  |
+| Customer             | S     | S        | —     | S        | Own records        | Own approvals      |
+| Finance Company      | S     | —        | —     | S        | Loan status        | Loan status        |
+| Insurance Company    | S     | S       | —     | S        | Policy/claim       | Insurance          |
+| TVS Manufacturer     | S     | S        | S     | S        | Manufacturer scope | Manufacturer scope |
+| External CA          | R/S   | R/S      | R/S   | R/S      | R                  | —                  |
+| Sub-Dealer           | S     | —        | S     | S        | Own account        | Own orders         |
+| Supplier             | —     | —        | S     | S        | Own account        | Own orders         |
+
+\Insurance workshop access should be limited to accident-repair or claim information that is relevant to the insurer's case.
+
+This is a starting permission matrix. Actual permissions should be enforced at both the screen level and the data/API level. Hiding a menu is not sufficient security.
+
+ 6\. The most important design: Different dashboards, shared transaction engine
+
+You should not create 22 separate applications or 22 separate databases.
+
+Build one ERP with a shared transaction engine and role-specific user interfaces.
+
+Shared Dealership Transaction Engine
+
+Customers · Vehicles · Job Cards · Inventory · Payments · Accounting · Documents · Audit Trail
+
+Showroom UI
+
+Owner · GM · Sales
+
+Workshop UI
+
+Service · Technician · Warranty
+
+Inventory UI
+
+Parts Manager · Storekeeper
+
+Finance UI
+
+Accounts · Accountant · Cashier
+
+Audit UI
+
+Internal and external auditors
+
+Partner Portals
+
+TVS · Customer · Insurer · Supplier
+
+For example, consider a warranty repair:
+
+ The service advisor creates the job card.
+
+ The technician records diagnosis and repair.
+
+ The storekeeper issues parts against the approved job.
+
+ The warranty executive prepares and submits the claim.
+
+ TVS reviews and approves or rejects it.
+
+ The accounts team records the receivable and later reconciles settlement.
+
+ The owner sees the outstanding warranty recovery in the dashboard.
+
+Each person sees a different screen, but the same job card, stock movements, claim and accounting records are connected.
+
+ 7\. Authority should be separated into actions, not just roles
+
+A role-based system alone is not enough. A person may be allowed to create a transaction but not approve it.
+
+For every important action, define separate permissions.
+
+| Transaction      | Create                  | Verify           | Approve                             | Finalise                 |
+| ---------------- | ----------------------- | ---------------- | ----------------------------------- | ------------------------ |
+| Vehicle booking  | Sales Executive         | Sales Manager    | Sales Manager / authorised approver | Accounts/authorised user |
+| Vehicle discount | Sales Executive request | Sales Manager    | GM/Owner according to limit         | Invoice workflow         |
+| Job card         | Service Advisor         | Service Manager  | Customer for estimate               | Service workflow         |
+| Parts issue      | Service/Parts request   | Storekeeper      | Authorised Parts Manager            | Inventory engine         |
+| Warranty claim   | Warranty Executive      | Service Manager  | TVS                                 | Accounts reconciliation  |
+| Purchase order   | Parts Manager           | Accounts/GM      | Authorised approver                 | Procurement workflow     |
+| Payment          | Accountant              | Accounts Manager | Delegated approver                  | Cashier/bank integration |
+| Stock write-off  | Storekeeper request     | Parts Manager    | GM/Owner                            | Inventory adjustment     |
+| Journal voucher  | Accountant              | Accounts Manager | Authorised approver                 | Accounting engine        |
+
+ Suggested approval limits
+
+Do not hard-code approval limits into the software. Create configurable rules:
+
+ Role-based limits.
+
+ Amount-based limits.
+
+ Department-based limits.
+
+ Branch-based limits.
+
+ Transaction-type limits.
+
+ Two-person approval for sensitive transactions.
+
+ Owner approval for exceptional cases.
+
+For example, the dealership might allow a Sales Manager to approve discounts up to a configured amount, while larger discounts require GM or owner approval. The actual amounts should be set by the dealership.
+
+One especially important rule: A user should not be able to create, approve and settle the same sensitive transaction without an authorised exception. This is particularly important for payments, stock adjustments, refunds, credit notes and journal entries.
+
+ 8\. UI design standards by type of person
+
+These standards should guide your UI/UX designer and developers.
+
+| User type          | Design approach                              | Avoid                          |
+| ------------------ | -------------------------------------------- | ------------------------------ |
+| Owner              | Visual KPIs, alerts, trends, drill-down      | Long transaction forms         |
+| GM                 | Operational dashboard, pending tasks         | Accounting-level complexity    |
+| Sales Manager      | Lead pipeline, targets, team activity        | Dense ledger tables            |
+| Sales Executive    | Large buttons, guided forms, voice/camera    | Too many mandatory fields      |
+| Service Manager    | Job board, technician capacity, exceptions   | Static reports only            |
+| Service Advisor    | Step-by-step job card                        | Complex accounting terms       |
+| Technician         | Assigned work, simple status changes         | Full ERP navigation            |
+| Warranty Executive | Claim queues, documents, ageing              | Manual duplicate entry         |
+| Parts Manager      | Stock analytics, purchase controls           | Excessive screen switching     |
+| Storekeeper        | Barcode scanning, quantity confirmation      | Complex financial fields       |
+| Accounts Manager   | Ledgers, reconciliation, financial summaries | Oversimplified dashboards      |
+| Accountant         | Keyboard-friendly forms and bulk entry       | Touch-only design              |
+| Cashier            | Fast payments and receipt printing           | Unnecessary menus              |
+| Auditor            | Search, traceability, export                 | Editable transactions          |
+| Customer           | Self-service and clear language              | Dealership jargon              |
+| External partners  | Limited-purpose portal                       | Internal dealership dashboards |
+
+ 9\. Technical requirements that follow from these roles
+
+I would make these part of the ERP's requirements from the beginning:
+
+Identity and authentication
+
+ Every login belongs to one real individual.
+
+ No shared accounts.
+
+ MFA for owners, administrators, accounts approvers and external auditors.
+
+ OTP-based customer access.
+
+ Device/session management and revocation.
+
+Role and data permissions
+
+ Role-based access control (RBAC).
+
+ Data scope based on dealership, branch, department and assigned records.
+
+ Additional restrictions for sensitive fields.
+
+ Temporary access grants with expiry.
+
+ Separate technical administration from business-data access.
+
+Audit trail Every important action should record:
+
+ User ID.
+
+ Employee or external participant ID.
+
+ Role at the time.
+
+ Device/session ID.
+
+ Date and time.
+
+ Previous value and new value.
+
+ Transaction ID.
+
+ Approval reference.
+
+ Reason for changes.
+
+Operational user tracking
+
+ Unique employee ID even without login.
+
+ Assigned technician/team.
+
+ Labour time and task history.
+
+ Parts issued against their work.
+
+ Supervisor verification.
+
+ Ability to convert an operational user to a named login later without losing history.
+
+Mobile and offline
+
+ Fast startup.
+
+ Minimal data consumption.
+
+ Offline job card and stock-operation queues where safe.
+
+ Clear pending-sync status.
+
+ Conflict handling and server-side validation.
+
+ Camera, QR/barcode scanning and Bluetooth printing where relevant.
+
+ 10\. What I would build first
+
+Rather than build all 22 interfaces at once, build them in functional groups.
+
+ Foundation: Identity and permissions
+
+    Named users, operational employees, external identities, role permissions, branch scope, approval limits and audit logs.
+
+ Core operational interfaces
+
+    Sales Executive, Service Advisor, Technician, Storekeeper and Cashier. These users create most day-to-day operational records.
+
+ Department management
+
+    Sales Manager, Service Manager, Parts Manager and Warranty Executive.
+
+ Financial control
+
+    Accountant, Accounts Manager, General Manager and Dealer Owner.
+
+ External portals
+
+    Customer, TVS, Finance Company, Insurance Company, Sub-Dealer, Supplier and External CA.
+
+ Platform control and audit
+
+    Super Administrator and internal/external audit workspaces.
+
+ My strongest recommendation
+
+Do not think of the 22 roles as 22 menu configurations. Think of them as 22 different work experiences built on shared business records.
+
+For example, the same vehicle can appear as:
+
+ A sales opportunity for the Sales Executive.
+
+ A booked vehicle for the Sales Manager.
+
+ An inventory unit for the Storekeeper.
+
+ A financial asset for the Accountant.
+
+ A business-performance metric for the Owner.
+
+ A customer-owned vehicle for the Customer.
+
+ A warranty-eligible vehicle for the Warranty Executive.
+
+That is the central UI design principle.
+
+The next useful design artifact would be a role-by-role screen specification: exact home screen, navigation menu, widgets, forms, fields, buttons, validation rules, permissions and approval workflows for each of these 22 roles. It can then be used directly as a development brief for the ERP.

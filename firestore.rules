@@ -1,0 +1,427 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() { return request.auth != null; }
+    function isVerifiedUser() { return isSignedIn() && request.auth.token.email_verified == true; }
+    function isOwner(userId) { return isSignedIn() && request.auth.uid == userId; }
+    function incoming() { return request.resource.data; }
+    function existing() { return resource.data; }
+    function isValidId(id) { return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$'); }
+    function isValidShortString(val, minLen, maxLen) { return val is string && val.size() >= minLen && val.size() <= maxLen; }
+    function isBootstrappedAdmin() { return isVerifiedUser() && request.auth.token.email == 'upendra.matrix@gmail.com'; }
+    function isAdmin() {
+      return isBootstrappedAdmin() || (
+        isVerifiedUser() &&
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+    function isPersonalTenantId(tenantId) { return isSignedIn() && tenantId == ('TEN_' + request.auth.uid); }
+    function isDealershipOwner(tenantId) {
+      return isSignedIn() &&
+        exists(/databases/$(database)/documents/dealerships/$(tenantId)) &&
+        get(/databases/$(database)/documents/dealerships/$(tenantId)).data.ownerUid == request.auth.uid;
+    }
+    function hasActiveMembership(tenantId) {
+      return isSignedIn() &&
+        exists(/databases/$(database)/documents/dealerships/$(tenantId)/members/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/dealerships/$(tenantId)/members/$(request.auth.uid)).data.status == 'Active';
+    }
+    function memberRole(tenantId) {
+      return get(/databases/$(database)/documents/dealerships/$(tenantId)/members/$(request.auth.uid)).data.role;
+    }
+    function canReadDealershipData(tenantId) {
+      return isAdmin() || isDealershipOwner(tenantId) || hasActiveMembership(tenantId);
+    }
+    function canWriteOpsData(tenantId) {
+      return isAdmin() || (
+        isVerifiedUser() && (
+          isDealershipOwner(tenantId) || (
+            hasActiveMembership(tenantId) &&
+            memberRole(tenantId) != 'Internal Auditor' &&
+            memberRole(tenantId) != 'Super Administrator'
+          )
+        )
+      );
+    }
+    function canWriteFinancialData(tenantId) {
+      return isAdmin() || (
+        isVerifiedUser() && (
+          isDealershipOwner(tenantId) || (
+            hasActiveMembership(tenantId) &&
+            memberRole(tenantId) in [
+              'Dealer Owner', 'General Manager', 'Accounts Manager', 'Accountant',
+              'Cashier', 'Sales Manager', 'Service Manager', 'Parts Manager', 'Warranty Executive'
+            ]
+          )
+        )
+      );
+    }
+    function canApproveDealership(tenantId) {
+      return isAdmin() || (
+        isVerifiedUser() && (
+          isDealershipOwner(tenantId) || (
+            hasActiveMembership(tenantId) &&
+            memberRole(tenantId) in [
+              'Dealer Owner', 'General Manager', 'Accounts Manager',
+              'Sales Manager', 'Service Manager', 'Parts Manager'
+            ]
+          )
+        )
+      );
+    }
+    function canManageDealership(tenantId) {
+      return isAdmin() || (
+        isVerifiedUser() && (
+          isDealershipOwner(tenantId) || (
+            hasActiveMembership(tenantId) &&
+            (memberRole(tenantId) == 'Dealer Owner' || memberRole(tenantId) == 'General Manager')
+          )
+        )
+      );
+    }
+    function isValidUserRole(role) {
+      return role in [
+        'Super Administrator', 'Dealer Owner', 'General Manager', 'Sales Manager',
+        'Sales Executive', 'Service Manager', 'Service Advisor', 'Technician',
+        'Warranty Executive', 'Parts Manager', 'Storekeeper', 'Accounts Manager',
+        'Accountant', 'Cashier', 'Internal Auditor'
+      ];
+    }
+    function isValidRolesList(arr) {
+      return arr is list && arr.size() <= 6 &&
+        (arr.size() == 0 || isValidUserRole(arr[0]));
+    }
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['uid', 'displayName', 'role', 'tenantId', 'department', 'active', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'displayName', 'role', 'roles', 'tenantId', 'department', 'active', 'createdAt', 'updatedAt']) &&
+        isValidId(data.uid) && isValidShortString(data.displayName, 1, 100) &&
+        isValidUserRole(data.role) &&
+        (!('roles' in data) || isValidRolesList(data.roles)) &&
+        isValidId(data.tenantId) &&
+        isValidShortString(data.department, 1, 64) && data.active is bool &&
+        data.createdAt is timestamp && data.updatedAt is timestamp;
+    }
+    function isValidUserPrivatePii(data) {
+      return data.keys().hasAll(['uid', 'email', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'email', 'phone', 'updatedAt']) &&
+        isValidId(data.uid) && isValidShortString(data.email, 3, 160) &&
+        (!('phone' in data) || isValidShortString(data.phone, 0, 32)) &&
+        data.updatedAt is timestamp;
+    }
+    function isValidAdminRecord(data) {
+      return data.keys().hasAll(['uid', 'grantedBy', 'createdAt']) &&
+        data.keys().hasOnly(['uid', 'grantedBy', 'createdAt']) &&
+        isValidId(data.uid) && isValidId(data.grantedBy) && data.createdAt is timestamp;
+    }
+    function isValidClosedPeriods(arr) {
+      return arr is list && arr.size() <= 24 &&
+        (arr.size() == 0 || (arr[0] is string && arr[0].size() >= 4 && arr[0].size() <= 20));
+    }
+    function isValidDealershipTenant(data) {
+      return data.keys().hasAll(['id', 'dealershipName', 'dealerCode', 'city', 'gstin', 'ownerUid', 'closedPeriods', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'dealershipName', 'dealerCode', 'city', 'gstin', 'ownerUid', 'closedPeriods', 'createdAt', 'updatedAt']) &&
+        isValidId(data.id) && isValidShortString(data.dealershipName, 2, 120) &&
+        isValidShortString(data.dealerCode, 2, 40) && isValidShortString(data.city, 2, 64) &&
+        isValidShortString(data.gstin, 10, 20) && isValidId(data.ownerUid) &&
+        isValidClosedPeriods(data.closedPeriods) &&
+        data.createdAt is timestamp && data.updatedAt is timestamp;
+    }
+    function isValidDealershipMember(data) {
+      return data.keys().hasAll(['uid', 'tenantId', 'role', 'status', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'tenantId', 'role', 'roles', 'status', 'createdAt', 'updatedAt']) &&
+        isValidId(data.uid) && isValidId(data.tenantId) && isValidUserRole(data.role) &&
+        (!('roles' in data) || isValidRolesList(data.roles)) &&
+        (data.status == 'Active' || data.status == 'Suspended') &&
+        data.createdAt is timestamp && data.updatedAt is timestamp;
+    }
+    function isValidImmutableJournal(data) {
+      return data.keys().hasAll(['id', 'tenantId', 'createdByUid', 'voucherType', 'date', 'payload', 'createdAt']) &&
+        data.keys().hasOnly(['id', 'tenantId', 'createdByUid', 'voucherType', 'date', 'payload', 'createdAt']) &&
+        isValidId(data.id) && isValidId(data.tenantId) && isValidId(data.createdByUid) &&
+        isValidShortString(data.voucherType, 2, 48) && isValidShortString(data.date, 8, 20) &&
+        data.payload is map && data.payload.size() <= 30 &&
+        data.createdAt is timestamp;
+    }
+    function isValidApprovalRecord(data) {
+      return data.keys().hasAll(['id', 'tenantId', 'makerUid', 'status', 'revision', 'payload', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'tenantId', 'makerUid', 'checkerUid', 'status', 'revision', 'payload', 'createdAt', 'updatedAt']) &&
+        isValidId(data.id) && isValidId(data.tenantId) && isValidId(data.makerUid) &&
+        (!('checkerUid' in data) || isValidShortString(data.checkerUid, 0, 128)) &&
+        data.status in ['Pending Approval', 'Escalated', 'Flagged', 'Approved', 'Rejected'] &&
+        data.revision is int && data.revision >= 1 && data.revision <= 1000000 &&
+        data.payload is map && data.payload.size() <= 30 &&
+        data.createdAt is timestamp && data.updatedAt is timestamp;
+    }
+    function isValidScopedRecord(data) {
+      return data.keys().hasAll(['id', 'tenantId', 'entityType', 'ownerUid', 'updatedByUid', 'revision', 'payload', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'tenantId', 'entityType', 'ownerUid', 'updatedByUid', 'revision', 'payload', 'createdAt', 'updatedAt']) &&
+        isValidId(data.id) && isValidId(data.tenantId) &&
+        isValidShortString(data.entityType, 2, 48) &&
+        isValidId(data.ownerUid) && isValidId(data.updatedByUid) &&
+        data.revision is int && data.revision >= 1 && data.revision <= 1000000 &&
+        data.payload is map && data.payload.size() <= 50 &&
+        data.createdAt is timestamp && data.updatedAt is timestamp;
+    }
+    function isValidAuditTrailEvent(data) {
+      return data.keys().hasAll(['id', 'tenantId', 'actorUid', 'actorRole', 'module', 'action', 'outcome', 'createdAt']) &&
+        data.keys().hasOnly(['id', 'tenantId', 'actorUid', 'actorRole', 'module', 'action', 'outcome', 'createdAt']) &&
+        isValidId(data.id) && isValidId(data.tenantId) && isValidId(data.actorUid) &&
+        isValidShortString(data.actorRole, 2, 40) && isValidShortString(data.module, 2, 64) &&
+        isValidShortString(data.action, 2, 240) && isValidShortString(data.outcome, 2, 80) &&
+        data.createdAt is timestamp;
+    }
+    function isValidAttendanceEvent(data) {
+      return data.keys().hasAll([
+        'id', 'tenantId', 'actorUid', 'employeeId', 'employeeName', 'role', 'department',
+        'eventType', 'lat', 'lng', 'distanceMeters', 'withinGeofence', 'message',
+        'acknowledged', 'createdAt', 'updatedAt'
+      ]) &&
+        data.keys().hasOnly([
+          'id', 'tenantId', 'actorUid', 'employeeId', 'employeeName', 'role', 'department',
+          'eventType', 'lat', 'lng', 'distanceMeters', 'withinGeofence', 'message',
+          'acknowledged', 'acknowledgedBy', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.id) && isValidId(data.tenantId) && isValidId(data.actorUid) &&
+        isValidShortString(data.employeeId, 1, 64) &&
+        isValidShortString(data.employeeName, 1, 100) &&
+        isValidUserRole(data.role) &&
+        isValidShortString(data.department, 1, 64) &&
+        data.eventType in ['CHECK_IN', 'CHECK_OUT', 'OUTSIDE_FENCE'] &&
+        data.lat is number && data.lat >= -90 && data.lat <= 90 &&
+        data.lng is number && data.lng >= -180 && data.lng <= 180 &&
+        data.distanceMeters is number && data.distanceMeters >= 0 && data.distanceMeters <= 5000000 &&
+        data.withinGeofence is bool &&
+        isValidShortString(data.message, 2, 280) &&
+        data.acknowledged is bool &&
+        (!('acknowledgedBy' in data) || isValidShortString(data.acknowledgedBy, 0, 100)) &&
+        data.createdAt is timestamp && data.updatedAt is timestamp;
+    }
+
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isSignedIn() && (existing().uid == request.auth.uid || isAdmin());
+      allow create: if isVerifiedUser() && isValidId(userId) && isValidUserProfile(incoming()) &&
+        incoming().uid == userId && incoming().createdAt == request.time && incoming().updatedAt == request.time && (
+          isAdmin() || (isOwner(userId) && incoming().role == 'Sales Executive' && incoming().active == true)
+        );
+      allow update: if isVerifiedUser() && isValidId(userId) && isValidUserProfile(incoming()) &&
+        incoming().uid == existing().uid && incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time && (
+          isAdmin() || (
+            isOwner(userId) && incoming().role == existing().role && incoming().tenantId == existing().tenantId &&
+            incoming().active == existing().active &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'department', 'updatedAt'])
+          )
+        );
+      allow delete: if isAdmin() && isValidId(userId);
+
+      match /private/{docId} {
+        allow get: if isSignedIn() && isValidId(userId) && isValidId(docId) && (isOwner(userId) || isAdmin());
+        allow list: if isSignedIn() && (existing().uid == request.auth.uid || isAdmin());
+        allow create: if isVerifiedUser() && isValidId(userId) && isValidId(docId) && isValidUserPrivatePii(incoming()) &&
+          incoming().uid == userId && incoming().updatedAt == request.time && (isOwner(userId) || isAdmin());
+        allow update: if isVerifiedUser() && isValidId(userId) && isValidId(docId) && isValidUserPrivatePii(incoming()) &&
+          incoming().uid == existing().uid && incoming().updatedAt == request.time && (
+            isAdmin() || (isOwner(userId) && incoming().diff(existing()).affectedKeys().hasOnly(['email', 'phone', 'updatedAt']))
+          );
+        allow delete: if isAdmin() && isValidId(userId) && isValidId(docId);
+      }
+    }
+
+    match /admins/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isAdmin() && isValidId(userId) && isValidAdminRecord(incoming()) &&
+        incoming().uid == userId && incoming().grantedBy == request.auth.uid && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isBootstrappedAdmin() && isValidId(userId);
+    }
+
+    match /dealerships/{tenantId} {
+      allow get: if isSignedIn() && isValidId(tenantId) && (
+        isAdmin() || isPersonalTenantId(tenantId) ||
+        (resource != null && existing().ownerUid == request.auth.uid) || hasActiveMembership(tenantId)
+      );
+      allow list: if isSignedIn() && (existing().ownerUid == request.auth.uid || isAdmin());
+      allow create: if isVerifiedUser() && isValidId(tenantId) && isValidDealershipTenant(incoming()) &&
+        incoming().id == tenantId && incoming().ownerUid == request.auth.uid &&
+        incoming().createdAt == request.time && incoming().updatedAt == request.time && (
+          isAdmin() || isPersonalTenantId(tenantId)
+        );
+      allow update: if isVerifiedUser() && isValidId(tenantId) && isValidDealershipTenant(incoming()) &&
+        incoming().id == existing().id && incoming().ownerUid == existing().ownerUid &&
+        incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time && (
+          isAdmin() || (
+            canManageDealership(tenantId) &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['dealershipName', 'city', 'closedPeriods', 'updatedAt'])
+          )
+        );
+      allow delete: if isAdmin() && isValidId(tenantId);
+
+      match /members/{memberUid} {
+        allow get: if isSignedIn() && isValidId(tenantId) && isValidId(memberUid) && (isOwner(memberUid) || canManageDealership(tenantId));
+        allow list: if isSignedIn() && (existing().uid == request.auth.uid || canManageDealership(tenantId));
+        allow create: if isVerifiedUser() && isValidId(tenantId) && isValidId(memberUid) && isValidDealershipMember(incoming()) &&
+          incoming().uid == memberUid && incoming().tenantId == tenantId &&
+          incoming().createdAt == request.time && incoming().updatedAt == request.time &&
+          exists(/databases/$(database)/documents/dealerships/$(tenantId)) && canManageDealership(tenantId);
+        allow update: if isVerifiedUser() && isValidId(tenantId) && isValidId(memberUid) && isValidDealershipMember(incoming()) &&
+          incoming().uid == existing().uid && incoming().tenantId == existing().tenantId &&
+          incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time && (
+            isAdmin() || (canManageDealership(tenantId) && incoming().diff(existing()).affectedKeys().hasOnly(['role', 'roles', 'status', 'updatedAt']))
+          );
+        allow delete: if isVerifiedUser() && isValidId(tenantId) && isValidId(memberUid) && canManageDealership(tenantId);
+      }
+
+      // Immutable append-only double-entry accounting vouchers
+      match /journals/{journalId} {
+        allow get: if isSignedIn() && isValidId(tenantId) && isValidId(journalId) && canReadDealershipData(tenantId);
+        allow list: if isSignedIn() && ((existing().tenantId == tenantId && canReadDealershipData(tenantId)) || isAdmin());
+        allow create: if isVerifiedUser() && isValidId(tenantId) && isValidId(journalId) && isValidImmutableJournal(incoming()) &&
+          incoming().id == journalId && incoming().tenantId == tenantId &&
+          incoming().createdByUid == request.auth.uid && incoming().createdAt == request.time &&
+          exists(/databases/$(database)/documents/dealerships/$(tenantId)) && canWriteFinancialData(tenantId);
+        allow update: if false;
+        allow delete: if false;
+      }
+
+      // Maker-Checker approval workflow enforcing makerUid != checkerUid and strict revision == existing + 1
+      match /approvals/{approvalId} {
+        allow get: if isSignedIn() && isValidId(tenantId) && isValidId(approvalId) && canReadDealershipData(tenantId);
+        allow list: if isSignedIn() && ((existing().tenantId == tenantId && canReadDealershipData(tenantId)) || isAdmin());
+        allow create: if isVerifiedUser() && isValidId(tenantId) && isValidId(approvalId) && isValidApprovalRecord(incoming()) &&
+          incoming().id == approvalId && incoming().tenantId == tenantId &&
+          incoming().makerUid == request.auth.uid && incoming().status == 'Pending Approval' &&
+          incoming().revision == 1 &&
+          incoming().createdAt == request.time && incoming().updatedAt == request.time &&
+          exists(/databases/$(database)/documents/dealerships/$(tenantId)) && canWriteOpsData(tenantId);
+        allow update: if isVerifiedUser() && isValidId(tenantId) && isValidId(approvalId) && isValidApprovalRecord(incoming()) &&
+          incoming().id == existing().id && incoming().tenantId == existing().tenantId &&
+          incoming().makerUid == existing().makerUid && incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().revision == existing().revision + 1 && (
+            isAdmin() || (
+              existing().status in ['Pending Approval', 'Escalated', 'Flagged'] && (
+                // Action 1: Final Approve/Reject strictly enforces Maker != Checker and manager authority
+                (
+                  canApproveDealership(tenantId) &&
+                  request.auth.uid != existing().makerUid &&
+                  incoming().checkerUid == request.auth.uid &&
+                  incoming().status in ['Approved', 'Rejected'] &&
+                  incoming().diff(existing()).affectedKeys().hasOnly(['status', 'checkerUid', 'revision', 'payload', 'updatedAt'])
+                ) ||
+                // Action 2: Escalate (operational staff / maker) without self-approving
+                (
+                  canWriteOpsData(tenantId) &&
+                  incoming().status in ['Escalated', 'Flagged'] &&
+                  incoming().diff(existing()).affectedKeys().hasOnly(['status', 'revision', 'payload', 'updatedAt'])
+                ) ||
+                // Action 3: Internal Auditor can Flag suspicious approval requests without editing financials
+                (
+                  hasActiveMembership(tenantId) &&
+                  memberRole(tenantId) == 'Internal Auditor' &&
+                  incoming().status == 'Flagged' &&
+                  incoming().diff(existing()).affectedKeys().hasOnly(['status', 'revision', 'payload', 'updatedAt'])
+                )
+              )
+            )
+          );
+        allow delete: if isAdmin() && isValidId(tenantId) && isValidId(approvalId);
+      }
+
+      // Role-gated financial sub-ledger records with strict optimistic concurrency (revision == existing + 1)
+      match /accountsRecords/{recordId} {
+        allow get: if isSignedIn() && isValidId(tenantId) && isValidId(recordId) && canReadDealershipData(tenantId);
+        allow list: if isSignedIn() && ((existing().tenantId == tenantId && canReadDealershipData(tenantId)) || isAdmin());
+        allow create: if isVerifiedUser() && isValidId(tenantId) && isValidId(recordId) && isValidScopedRecord(incoming()) &&
+          incoming().id == recordId && incoming().tenantId == tenantId &&
+          incoming().ownerUid == request.auth.uid && incoming().updatedByUid == request.auth.uid &&
+          incoming().revision == 1 &&
+          incoming().createdAt == request.time && incoming().updatedAt == request.time &&
+          exists(/databases/$(database)/documents/dealerships/$(tenantId)) && canWriteFinancialData(tenantId);
+        allow update: if isVerifiedUser() && isValidId(tenantId) && isValidId(recordId) && isValidScopedRecord(incoming()) &&
+          incoming().id == existing().id && incoming().tenantId == existing().tenantId &&
+          incoming().entityType == existing().entityType &&
+          incoming().ownerUid == existing().ownerUid && incoming().updatedByUid == request.auth.uid &&
+          incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time && (
+            isAdmin() || (
+              canWriteFinancialData(tenantId) &&
+              incoming().revision == existing().revision + 1 &&
+              incoming().diff(existing()).affectedKeys().hasOnly(['payload', 'revision', 'updatedByUid', 'updatedAt'])
+            )
+          );
+        allow delete: if isAdmin() && isValidId(tenantId) && isValidId(recordId);
+      }
+
+      // Per-record operational documents with strict optimistic concurrency (revision == existing + 1)
+      match /opsRecords/{recordId} {
+        allow get: if isSignedIn() && isValidId(tenantId) && isValidId(recordId) && canReadDealershipData(tenantId);
+        allow list: if isSignedIn() && ((existing().tenantId == tenantId && canReadDealershipData(tenantId)) || isAdmin());
+        allow create: if isVerifiedUser() && isValidId(tenantId) && isValidId(recordId) && isValidScopedRecord(incoming()) &&
+          incoming().id == recordId && incoming().tenantId == tenantId &&
+          incoming().ownerUid == request.auth.uid && incoming().updatedByUid == request.auth.uid &&
+          incoming().revision == 1 &&
+          incoming().createdAt == request.time && incoming().updatedAt == request.time &&
+          exists(/databases/$(database)/documents/dealerships/$(tenantId)) && canWriteOpsData(tenantId);
+        allow update: if isVerifiedUser() && isValidId(tenantId) && isValidId(recordId) && isValidScopedRecord(incoming()) &&
+          incoming().id == existing().id && incoming().tenantId == existing().tenantId &&
+          incoming().entityType == existing().entityType &&
+          incoming().ownerUid == existing().ownerUid && incoming().updatedByUid == request.auth.uid &&
+          incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time && (
+            isAdmin() || (
+              canWriteOpsData(tenantId) &&
+              incoming().revision == existing().revision + 1 &&
+              incoming().diff(existing()).affectedKeys().hasOnly(['payload', 'revision', 'updatedByUid', 'updatedAt'])
+            )
+          );
+        allow delete: if isAdmin() && isValidId(tenantId) && isValidId(recordId);
+      }
+
+      // Legacy read-only slice archive (writes disabled to prevent monolithic overwrites)
+      match /slices/{sliceId} {
+        allow get: if isSignedIn() && isValidId(tenantId) && isValidId(sliceId) && canReadDealershipData(tenantId);
+        allow list: if isSignedIn() && ((existing().tenantId == tenantId && canReadDealershipData(tenantId)) || isAdmin());
+        allow create: if false;
+        allow update: if false;
+        allow delete: if isAdmin() && isValidId(tenantId) && isValidId(sliceId);
+      }
+
+      match /auditEvents/{eventId} {
+        allow get: if isSignedIn() && isValidId(tenantId) && isValidId(eventId) && canReadDealershipData(tenantId);
+        allow list: if isSignedIn() && ((existing().tenantId == tenantId && canReadDealershipData(tenantId)) || isAdmin());
+        allow create: if isVerifiedUser() && isValidId(tenantId) && isValidId(eventId) && isValidAuditTrailEvent(incoming()) &&
+          incoming().id == eventId && incoming().tenantId == tenantId && incoming().actorUid == request.auth.uid &&
+          incoming().createdAt == request.time && exists(/databases/$(database)/documents/dealerships/$(tenantId)) &&
+          canWriteOpsData(tenantId);
+        allow update: if false;
+        allow delete: if false;
+      }
+
+      match /attendanceEvents/{eventId} {
+        allow get: if isSignedIn() && isValidId(tenantId) && isValidId(eventId) && canReadDealershipData(tenantId);
+        allow list: if isSignedIn() && ((existing().tenantId == tenantId && canReadDealershipData(tenantId)) || isAdmin());
+        allow create: if isVerifiedUser() && isValidId(tenantId) && isValidId(eventId) && isValidAttendanceEvent(incoming()) &&
+          incoming().id == eventId && incoming().tenantId == tenantId && incoming().actorUid == request.auth.uid &&
+          incoming().acknowledged == false &&
+          incoming().createdAt == request.time && incoming().updatedAt == request.time &&
+          exists(/databases/$(database)/documents/dealerships/$(tenantId)) &&
+          canWriteOpsData(tenantId);
+        allow update: if isVerifiedUser() && isValidId(tenantId) && isValidId(eventId) && isValidAttendanceEvent(incoming()) &&
+          incoming().id == existing().id && incoming().tenantId == existing().tenantId &&
+          incoming().actorUid == existing().actorUid && incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time && (
+            isAdmin() || (
+              canManageDealership(tenantId) && existing().acknowledged == false &&
+              incoming().acknowledged == true &&
+              incoming().diff(existing()).affectedKeys().hasOnly(['acknowledged', 'acknowledgedBy', 'updatedAt'])
+            )
+          );
+        allow delete: if false;
+      }
+    }
+  }
+}

@@ -1,0 +1,1559 @@
+Complete working model of a TVS Motors dealership: Showroom, workshop, bookkeeping, warranty and reporting
+
+A TVS authorised dealership is not simply a vehicle showroom with a repair workshop. It is a multi-department business with several interconnected financial and operational activities.
+
+If we are designing bookkeeping or dealership management software for a TVS dealership, we need to understand the entire business cycle, including transactions between:
+
+1. TVS Motor Company (manufacturer).
+2. Dealership owner/company.
+3. Vehicle showroom and sales staff.
+4. Customers and vehicle owners.
+5. Finance companies and banks.
+6. Insurance companies.
+7. RTO and government departments.
+8. Service workshop and technicians.
+9. Spare parts and lubricant suppliers.
+10. TVS warranty and service-support departments.
+
+TVS officially identifies the main dealership business as a 3S operation: Sales, Service and Spares. Its dealership revenue channels also include vehicle finance, insurance, oil, accessories and value-added services.
+
+image_group{"query":["TVS Motor Company authorised two wheeler dealership showroom India interior motorcycles","TVS authorised two wheeler service workshop India mechanics","TVS genuine parts dealership spare parts counter India"],"aspect_ratio":"5:4","layout":"bento"}
+
+1. Understanding the dealership's business structure
+
+A typical dealership can be divided into the following departments.
+
+TVS authorised dealership
+
+Dealership owner / management
+
+Overall financial and operational control
+
+1. Showroom
+
+New vehicles, bookings, delivery, finance, insurance, registration
+
+2. Workshop
+
+Job cards, free service, paid service, warranty, repairs
+
+3. Spare parts
+
+Purchasing, inventory, consumption, counter sales, returns
+
+4. Accounts
+
+GST, banking, ledgers, payroll, reconciliation, reporting
+
+5. CRM
+
+Leads, customer records, follow-ups, service reminders
+
+6. Administration
+
+Staff, expenses, targets, compliance, management
+
+Central bookkeeping and reporting system
+
+All departments feed transactions into a common financial ledger
+
+An important principle: each department can have its own operational workflow, but the accounting system must consolidate everything into one set of books.
+
+For example, when a mechanic replaces a clutch plate:
+
+- The workshop generates a job card.
+- The parts department issues the clutch plate.
+- The mechanic records its consumption.
+- The billing department determines whether the customer or TVS bears the cost.
+- Accounts records the inventory reduction and corresponding expense or warranty recovery.
+- Management sees the transaction in service and warranty reports.
+
+This is where a proper dealership ERP becomes important.
+
+
+---
+
+2. Showroom operations: From vehicle purchase to customer delivery
+
+image_group{"query":["TVS motorcycles scooters displayed inside authorised dealership showroom India"],"aspect_ratio":"16:9","layout":"carousel","num_per_query":1}
+
+The showroom has its own complete accounting cycle.
+
+2.1 Purchase of vehicles from TVS
+
+The dealership purchases vehicles from TVS Motor Company according to its allocation, orders and commercial arrangements.
+
+Each vehicle must be identifiable individually.
+
+Important vehicle information:
+
+Field	Example
+
+Model	TVS Jupiter
+Variant	ZX
+Colour	Dawn Blue
+Chassis number	Unique VIN
+Engine number	Unique engine ID
+Invoice number	Manufacturer invoice
+Purchase date	Date of receipt
+Purchase value	As per invoice
+GST	As per invoice
+Current status	In stock
+Location	Showroom/yard
+
+
+A vehicle is not just an inventory quantity. It is an individual inventory asset.
+
+For example:
+
+The dealership purchases 10 vehicles.
+
+Particular	Amount
+
+Purchase value per vehicle	₹75,000
+Quantity	10
+Total purchase value	₹7,50,000
+
+
+Illustrative accounting entry:
+
+Account	Debit	Credit
+
+Vehicle inventory	7,50,000	
+Input GST	Applicable	
+TVS creditor		Invoice total
+
+
+The actual inventory cost should be determined using the invoice, eligible input tax credits and applicable accounting treatment.
+
+2.2 Vehicle booking
+
+A customer selects a vehicle and pays a booking amount.
+
+Example:
+
+- Vehicle selling price: ₹95,000
+- Booking amount: ₹5,000
+- Remaining amount: ₹90,000
+
+Accounting entry:
+
+Account	Debit	Credit
+
+Cash/Bank/UPI	5,000	
+Customer advance		5,000
+
+
+The booking amount is not automatically showroom revenue. It remains a customer advance until the sale is completed.
+
+The booking record should contain:
+
+- Customer name and mobile.
+- Model, variant and colour.
+- Expected delivery date.
+- Booking amount.
+- Payment mode and reference.
+- Salesperson.
+- Cancellation/refund status.
+
+2.3 Vehicle sale and final invoice
+
+Once the vehicle is delivered, the dealership generates the final sales invoice.
+
+The invoice should include:
+
+- Customer details.
+- Vehicle model and variant.
+- Chassis number.
+- Engine number.
+- Vehicle price.
+- Applicable GST.
+- Discount.
+- Insurance, if sold through the dealership.
+- Registration/RTO charges, if collected.
+- Accessories.
+- Finance details.
+- Booking adjustment.
+- Final amount payable.
+
+Accounting example, using simplified illustrative values:
+
+Account	Debit	Credit
+
+Customer/Finance receivable	95,000	
+Vehicle sales		95,000
+
+
+Separate accounting entries record output GST, inventory cost and cost of goods sold, according to the invoice and tax structure.
+
+The inventory entry:
+
+Account	Debit	Credit
+
+Cost of vehicle sold	75,000	
+Vehicle inventory		75,000
+
+
+The vehicle's gross trading margin in this simplified example is ₹20,000 before other costs, discounts and adjustments.
+
+Important: The invoice amount is not the dealership's profit. Profit comes from the actual margin and additional income less expenses.
+
+2.4 Finance through banks and NBFCs
+
+A large percentage of two-wheeler purchases involve finance.
+
+Example:
+
+Particular	Amount
+
+Vehicle invoice	₹95,000
+Customer down payment	₹25,000
+Finance company disbursement	₹70,000
+
+
+Accounting:
+
+Account	Debit	Credit
+
+Customer/bank receivable	25,000	
+Finance company receivable	70,000	
+Vehicle sales		95,000
+
+
+When the finance company transfers money:
+
+Account	Debit	Credit
+
+Bank	70,000	
+Finance company receivable		70,000
+
+
+There may also be a separate commission receivable from the finance company.
+
+That commission should be accounted for independently from vehicle sales.
+
+2.5 Insurance and registration
+
+These are separate transaction streams.
+
+Insurance:
+
+- Customer pays premium.
+- Dealership arranges insurance through an insurer/intermediary.
+- Premium may be collected on behalf of the insurer.
+- Dealership earns an agreed commission, where applicable.
+
+Registration:
+
+- Customer pays RTO-related charges.
+- Dealership may facilitate the registration.
+- Amounts collected on behalf of the government should be tracked as liabilities or advances, not automatically treated as revenue.
+
+This separation is essential to prevent inflated turnover and incorrect profit calculations.
+
+2.6 Other showroom transactions
+
+A complete system should also capture:
+
+Transaction	Accounting/reporting requirement
+
+Vehicle discount	Discount against sales
+Exchange bonus	Scheme/discount or receivable according to arrangement
+Manufacturer incentive	Incentive receivable
+Accessories sale	Separate sales category
+Extended warranty	Separate product/service liability and revenue treatment
+Finance commission	Commission income
+Insurance commission	Commission income
+Booking cancellation	Customer advance reversal/refund
+Vehicle return	Sales return and inventory adjustment
+Demo vehicle	Fixed asset or demo inventory according to actual use
+Test-drive fuel	Operating expense
+Stock transfer	Inter-location inventory movement
+
+
+
+---
+
+3. Workshop operations: The most important part of service bookkeeping
+
+image_group{"query":["TVS authorised service centre two wheeler vehicle service mechanic India","TVS motorcycle service job card workshop reception","TVS motorcycle service technician inspecting engine India"],"aspect_ratio":"5:4"}
+
+The service workshop is more complicated than the showroom because one vehicle can generate multiple types of transactions during one visit.
+
+For example, a customer brings a TVS Apache for its second free service. During inspection, the mechanic discovers:
+
+- Engine oil needs replacement.
+- Brake adjustment is required.
+- Air filter needs cleaning.
+- A faulty component needs replacement under warranty.
+- The customer also requests an additional paid repair.
+
+All these activities must be recorded separately, even though they belong to the same visit.
+
+3.1 Complete service workflow
+
+Vehicle service lifecycle
+
+1. Customer arrival
+
+   Identify customer, vehicle, chassis, engine and service history
+
+2. Service reception
+
+   Record complaints, odometer, fuel level, visible damage and accessories
+
+3. Job card creation
+
+   Assign job card number, service type and promised delivery time
+
+4. Service eligibility verification
+
+   Check free service entitlement, warranty, AMC and paid work
+
+5. Inspection and estimate
+
+   Technician diagnoses problems and prepares labour and parts requirements
+
+6. Customer approval
+
+   Record approved and rejected additional work
+
+7. Parts issue and repair
+
+   Record parts consumption, labour operations and technician assignment
+
+8. Quality inspection
+
+   Test ride, inspection, supervisor approval and completion
+
+9. Final billing
+
+   Separate customer payable, free-service entitlement and warranty claim
+
+10. Vehicle delivery
+
+    Payment, invoice, delivery acknowledgement, service history update
+
+11. Follow-up and manufacturer claim
+
+    Customer feedback, service reminder and reimbursement reconciliation
+
+3.2 Types of service jobs
+
+The system should distinguish at least these categories.
+
+Job category	Who bears the cost?
+
+Free periodic service	Manufacturer/dealership according to scheme; customer pays excluded items
+Paid periodic service	Customer
+General repair	Customer
+Warranty repair	Manufacturer, subject to approval
+Goodwill repair	Manufacturer/dealership according to approval
+AMC service	AMC provider/dealership according to contract
+Extended warranty	Warranty provider according to contract
+Insurance repair	Insurer/customer according to approved claim
+Accidental repair	Customer/insurer
+Recall campaign	Manufacturer according to campaign instructions
+Internal repair	Dealership
+PDI (pre-delivery inspection)	Dealership/manufacturer as per arrangement
+
+
+These categories cannot be treated as a single service-income account.
+
+
+---
+
+4. Free service: How it actually works and how to account for it
+
+This is particularly important.
+
+A customer may say, "My vehicle has its third free service."
+
+But free service does not necessarily mean that every item, spare part, lubricant and repair is free.
+
+The entitlement depends on:
+
+- Vehicle model.
+- Sale date and applicable warranty policy.
+- Service schedule.
+- Time limit.
+- Kilometre limit.
+- Previous service history.
+- Specific free-service scheme.
+
+TVS owner manuals illustrate that free-service entitlements differ by model. For example, the StaR City+ service information describes five free services with free labour, followed by paid services. This must not be assumed to apply to every TVS vehicle.
+
+4.1 Example of a free service
+
+Suppose a customer comes for a free service.
+
+Work performed	Amount
+
+Periodic service labour	₹500
+Engine oil	₹350
+Oil filter	₹100
+Cleaning materials	₹50
+Total economic value	₹1,000
+
+
+Assume the specific scheme provides free labour but excludes oil, filter and consumables.
+
+Then:
+
+Particular	Customer pays
+
+Labour	₹0
+Engine oil	₹350
+Oil filter	₹100
+Cleaning materials	₹50
+Total	₹500
+
+
+The dealership must maintain two separate values:
+
+1. Total value of work performed.
+2. Amount actually collected from the customer.
+
+If the manufacturer reimburses the eligible labour under the applicable scheme, the reimbursement must be recorded separately.
+
+For illustration:
+
+Account	Debit	Credit
+
+Customer	500	
+Manufacturer service reimbursement receivable	500	
+Service revenue/recovery		1,000
+
+
+This is a simplified example assuming the scheme makes the entire labour value recoverable and the accounting policy recognises it as such. Actual reimbursement rates, eligible operations and GST treatment must follow the dealership's TVS scheme documentation.
+
+4.2 Free-service job card
+
+A free-service job card should contain:
+
+Field	Purpose
+
+Job card number	Unique reference
+Customer ID	Customer identification
+Vehicle registration	Vehicle identification
+Chassis number	Permanent vehicle identity
+Engine number	Permanent vehicle identity
+Sale date	Warranty calculation
+Current KM	Odometer reading
+Previous service KM	Service sequence
+Free service number	1st, 2nd, 3rd etc.
+Service due date	Eligibility
+Service eligibility	Valid/expired
+Labour operations	Work performed
+Free labour value	Scheme entitlement
+Customer-payable parts	Billable items
+Warranty parts	Manufacturer claim
+Technician	Responsibility
+Customer approval	Additional work
+OTP/acknowledgement	Service verification where required
+
+
+Some TVS model service handbooks specifically require the authorised dealer to record the service and use an OTP sent to the customer's registered mobile number.
+
+4.3 Accounting entries for free service
+
+There are two possible arrangements, depending on the actual manufacturer agreement.
+
+Case A: Labour is free to the customer and reimbursed by TVS.
+
+At the point the eligible claim becomes recognisable:
+
+Account	Debit	Credit
+
+TVS service claim receivable	500	
+Service reimbursement income		500
+
+
+The workshop's actual salary and technician costs are recorded separately as expenses.
+
+Case B: Labour is free and there is no separate reimbursement.
+
+The dealership records the actual technician and consumable costs as workshop expenses, with no artificial manufacturer receivable.
+
+This distinction matters enormously when calculating workshop profitability.
+
+
+---
+
+5. Warranty repairs: Complete workflow and accounting
+
+image_group{"query":["motorcycle mechanic replacing engine component motorcycle service workshop"],"aspect_ratio":"16:9","layout":"carousel","num_per_query":1}
+
+Warranty repairs are different from free periodic services.
+
+A free periodic service is an entitlement for scheduled maintenance.
+
+A warranty repair is a response to a defect covered under the manufacturer's warranty terms.
+
+For example:
+
+A customer purchases a TVS motorcycle. After several months, an eligible component develops a manufacturing defect.
+
+The dealership diagnoses the issue, replaces the component and submits a warranty claim to TVS.
+
+5.1 Warranty workflow
+
+Warranty claim lifecycle
+
+1. Customer reports a defect
+2. Workshop creates a warranty job card
+3. Vehicle and warranty eligibility are checked
+4. Technician diagnoses the defect
+5. Failure code and defective part are recorded
+6. Approval or technical authorisation is obtained where required
+7. Replacement part is issued from stock or received from TVS
+8. Repair is completed and quality checked
+9. Warranty claim is submitted with supporting evidence
+10. TVS examines and approves, adjusts or rejects the claim
+11. Credit/payment is received and reconciled
+
+5.2 Warranty claim documentation
+
+The system should retain:
+
+- Original vehicle sales invoice reference.
+- Registration number.
+- Chassis number.
+- Engine number.
+- Warranty start date.
+- Current odometer.
+- Job card.
+- Customer complaint.
+- Technician diagnosis.
+- Defect code.
+- Part number.
+- Quantity replaced.
+- Part serial number, if applicable.
+- Old defective part details.
+- Photographs/videos, where required.
+- Diagnostic report.
+- Approval reference.
+- Labour operation code.
+- Claimed labour hours.
+- Claimed labour value.
+- Claimed spare value.
+- Claim submission date.
+- Claim number.
+- Approved amount.
+- Rejected amount.
+- Payment/credit note reference.
+
+The old defective part may need to be retained and returned to TVS for inspection. The exact retention and disposal requirements depend on the warranty procedure.
+
+5.3 Accounting entries: Warranty repair
+
+Let's take a hypothetical example.
+
+A motorcycle requires a replacement component.
+
+Particular	Amount
+
+Replacement component cost	₹1,200
+Eligible labour claim	₹400
+Total claimed from TVS	₹1,600
+
+
+Assume the dealership uses its own stock and the manufacturer reimburses the replacement and labour.
+
+At the time of parts consumption:
+
+Account	Debit	Credit
+
+Warranty parts consumption	1,200	
+Spare parts inventory		1,200
+
+
+When the claim is approved and recognised:
+
+Account	Debit	Credit
+
+TVS warranty receivable	1,600	
+Warranty recovery income		1,600
+
+
+When payment is received:
+
+Account	Debit	Credit
+
+Bank	1,600	
+TVS warranty receivable		1,600
+
+
+This is an illustrative management-accounting presentation. The actual GST invoice, credit-note, replenishment and revenue classification must follow the particular arrangement.
+
+5.4 What happens when TVS rejects a claim?
+
+Suppose the dealership submits ₹1,600, but TVS approves only ₹1,300.
+
+Particular	Amount
+
+Submitted	₹1,600
+Approved	₹1,300
+Rejected	₹300
+
+
+The system must not simply close the claim at ₹1,600.
+
+It should maintain:
+
+- Original claimed amount.
+- Approved amount.
+- Rejected amount.
+- Pending amount.
+- Reason for rejection.
+- Appeal/re-submission status.
+- Final recovery.
+- Unrecoverable amount.
+
+The ₹300 difference needs to be investigated. It may be due to an incorrect part, labour-rate difference, incomplete documentation or an ineligible repair.
+
+This should feed into a warranty loss report.
+
+
+---
+
+6. GST treatment of free service and warranty transactions
+
+This is an area where dealership software must be particularly careful.
+
+CBIC Circular No. 195/07/2023-GST and subsequent Circular No. 216/10/2024-GST clarify the GST treatment of warranty replacement and repairs.
+
+The key distinction is how the manufacturer and dealership arrange the replacement and reimbursement.
+
+6.1 Four important warranty scenarios
+
+Scenario	GST treatment in broad terms
+
+Dealer replaces a part free for the customer on behalf of TVS, with no additional consideration	No GST on that free customer supply
+TVS provides a replacement part free to dealer for warranty work	No GST on that free replacement
+Dealer uses its own stock and invoices TVS for the replacement	GST applies to the dealer's supply to TVS
+Dealer provides repair services and charges TVS	GST applies to the repair service supplied to TVS
+
+
+There is also an arrangement in which TVS issues a credit note for parts already supplied to the dealer. The ITC and credit-note conditions need to be observed.
+
+Circular 216/10/2024 also clarifies the treatment where complete goods, rather than only parts, are replaced under warranty.
+
+Important software design implication: A warranty job card and a warranty tax invoice are not necessarily the same document.
+
+The ERP should identify:
+
+- Who supplied the part?
+- Who owns the part?
+- Who is the recipient of the repair service?
+- Who is paying?
+- Is there any additional consideration?
+- Is TVS replenishing stock or reimbursing the dealer?
+- Is a GST invoice required?
+- Is a credit note being issued?
+
+These questions determine the accounting and tax treatment.
+
+Do not automatically generate a GST invoice to the customer for every warranty repair, or automatically generate one to TVS for every warranty job.
+
+
+---
+
+7. Spare parts inventory: A complete independent accounting cycle
+
+image_group{"query":["TVS genuine two wheeler spare parts shelves dealership inventory India"],"aspect_ratio":"16:9","layout":"carousel","num_per_query":1}
+
+Spare parts management is a major component of dealership operations.
+
+It is not sufficient to record that a workshop used ₹5,000 worth of parts. You must know exactly which parts were consumed, on which vehicle, for which job card, and who authorised their issue.
+
+7.1 Types of spare parts transactions
+
+Transaction	Effect
+
+Purchase from TVS	Inventory increases
+Purchase from local supplier	Inventory increases
+Parts received	Stock increases
+Parts issued to workshop	Stock decreases
+Parts sold over counter	Stock decreases
+Warranty replacement	Stock decreases or replacement received
+Free-service consumption	Stock decreases
+Parts returned from workshop	Stock increases
+Supplier purchase return	Stock decreases
+Customer sales return	Stock increases after inspection
+Damaged stock	Separate damaged-stock account
+Stock adjustment	Inventory correction
+Inter-branch transfer	One location decreases, another increases
+
+
+7.2 Example of a parts inventory ledger
+
+Suppose the dealership has the following transactions:
+
+Transaction	Quantity
+
+Opening stock	50
+Purchase	+100
+Workshop consumption	-25
+Counter sales	-15
+Warranty replacement	-5
+Purchase return	-3
+Closing stock	102
+
+
+The system should calculate the quantity automatically.
+
+But it should also calculate value.
+
+For that, a moving-average valuation system can be used, subject to the dealership's accounting policy.
+
+7.3 Parts issue voucher
+
+Every issue of parts to the workshop should have a corresponding document.
+
+Example:
+
+SPARE PARTS ISSUE VOUCHER (Illustration)
+
+Voucher: SP-ISS-00125
+
+
+---
+
+Particular	Details
+
+Job card	JC-00458
+Vehicle	TVS Apache
+Registration	CG XX XX 1234
+Technician	Technician 04
+Issue date	06-12-2026
+
+
+
+---
+
+Part	Qty	Value
+
+Engine oil	1	₹350
+Oil filter	1	₹100
+Air filter	1	₹250
+Total	3	₹700
+
+
+
+---
+
+Issued by: Storekeeper · Received by: Technician · Authorised by: Workshop supervisor
+
+This voucher becomes the source of the inventory accounting entry.
+
+7.4 Essential spare parts reports
+
+1. Opening stock report.
+2. Closing stock report.
+3. Stock movement register.
+4. Part-number-wise inventory.
+5. Model-wise parts consumption.
+6. Workshop consumption report.
+7. Warranty parts consumption.
+8. Free-service parts consumption.
+9. Counter sales report.
+10. Slow-moving inventory.
+11. Non-moving inventory.
+12. Negative stock report.
+13. Reorder-level report.
+14. Purchase return report.
+15. Damaged stock report.
+16. Physical stock versus book stock.
+17. Gross margin by part number.
+18. Parts ageing report.
+19. Parts stock valuation.
+20. Parts supplier outstanding.
+
+A particularly useful report is parts consumption per job card.
+
+It helps identify vehicles or repair categories that are consuming unusually high quantities of parts.
+
+
+---
+
+8. Other workshop transactions that must not be overlooked
+
+Apart from free services and warranty, the workshop may conduct many other activities.
+
+8.1 Paid service
+
+Example:
+
+Particular	Amount
+
+Labour	₹600
+Engine oil	₹350
+Oil filter	₹100
+Other parts	₹250
+Washing	₹100
+Total before tax	₹1,400
+
+
+The customer receives a final invoice with applicable GST.
+
+The system must maintain separate revenue accounts for:
+
+- Labour income.
+- Spare parts sales.
+- Lubricant sales.
+- Washing income, if separately charged.
+- Accessories.
+- Other services.
+
+8.2 Accidental repair and insurance claims
+
+A customer brings a damaged motorcycle.
+
+The dealership prepares an estimate and the customer submits an insurance claim.
+
+There may be three financial parties:
+
+1. Customer.
+2. Insurance company.
+3. Dealership.
+
+Example:
+
+Particular	Amount
+
+Repair estimate	₹20,000
+Insurer approved	₹16,000
+Customer deductible/other payable	₹4,000
+
+
+The receivable should be divided:
+
+- Insurance company: ₹16,000.
+- Customer: ₹4,000.
+
+If the insurer approves less than the final bill, the difference must not disappear from the books.
+
+Track:
+
+- Surveyor inspection.
+- Claim reference.
+- Estimated repair.
+- Approved repair.
+- Additional approval.
+- Parts issued.
+- Repair completion.
+- Customer contribution.
+- Insurance receivable.
+- Payment received.
+
+8.3 Recall campaigns
+
+A manufacturer may issue a recall or technical campaign for specific vehicle batches.
+
+The dealership may have to inspect or replace particular components.
+
+The system needs:
+
+- Campaign ID.
+- Eligible chassis numbers.
+- Customer list.
+- Contact attempts.
+- Vehicles attended.
+- Parts consumed.
+- Labour operations.
+- Manufacturer reimbursement.
+- Pending vehicles.
+
+This is particularly important because the dealership may have thousands of vehicles sold over several years.
+
+8.4 Internal workshop jobs
+
+Not every workshop job is for a customer.
+
+Examples:
+
+- Demo vehicle servicing.
+- Showroom vehicle maintenance.
+- Test-drive vehicle repairs.
+- Company-owned vehicle maintenance.
+- Staff vehicle repairs under internal schemes.
+
+These must not be mixed with customer-paid revenue.
+
+8.5 AMC and extended warranty
+
+TVS offers Annual Maintenance Contract plans with different benefits, including specified parts warranty, cleaning and service-related benefits. The actual entitlement depends on the plan.
+
+The ERP should maintain:
+
+- AMC contract number.
+- Customer.
+- Vehicle.
+- Start and end date.
+- Plan type.
+- Included services.
+- Eligible parts.
+- Discount entitlement.
+- Claims consumed.
+- Remaining entitlement.
+- Expiry reminder.
+
+Do not treat the entire AMC collection as income merely because the customer paid upfront. Revenue recognition should reflect the contractual obligations and applicable accounting standards.
+
+
+---
+
+9. Daily bookkeeping: How all departments connect
+
+A dealership should have a central chart of accounts.
+
+I would structure it approximately as follows.
+
+Account group	Accounts
+
+Assets	Cash, bank, customer receivable, TVS receivable
+Inventory	New vehicles, spare parts, oils, accessories
+Liabilities	TVS creditors, supplier creditors, customer advances
+GST	Input GST, output GST, GST payable
+Vehicle income	Vehicle sales, discounts, incentives
+Service income	Labour, paid service, washing
+Parts income	Spare parts, oil, accessories
+Other income	Finance commission, insurance commission
+Recovery income	Warranty recovery, free-service reimbursement
+Expenses	Salaries, rent, electricity, advertising
+Workshop expenses	Technician wages, tools, consumables
+Inventory expenses	Stock loss, obsolescence, write-offs
+Finance	Bank charges, interest, loan expenses
+
+
+The exact chart of accounts should be finalised with the dealership's accountant and CA.
+
+9.1 Example of a daily transaction summary
+
+Suppose a dealership conducts the following transactions in one day.
+
+Activity	Amount
+
+Vehicle sales	₹9,50,000
+Paid service billing	₹25,000
+Free-service reimbursement claims	₹5,000
+Warranty claims	₹8,000
+Spare parts counter sales	₹12,000
+Finance commission	₹4,000
+Insurance commission	₹3,000
+
+
+These are different revenue and recovery streams.
+
+They should not all be combined into a single sales account.
+
+Also, the ₹5,000 and ₹8,000 are claim values, not necessarily cash received on that day. Pending claims belong in the relevant receivable accounts only when recognition criteria are met.
+
+9.2 Daily cash and bank closing
+
+The accounts department should reconcile:
+
+- Opening cash.
+- Cash collected from showroom.
+- Cash collected from workshop.
+- UPI collections.
+- Card collections.
+- Bank transfers.
+- Finance company payments.
+- Cash refunds.
+- Petty cash expenses.
+- Closing cash.
+
+Each collection should be linked to its source document.
+
+For example, a customer pays ₹5,000 through UPI for service. The system should identify the job card and invoice, rather than merely recording a ₹5,000 UPI receipt.
+
+
+---
+
+10. Complete reporting system for a TVS dealership
+
+This is where a well-designed ERP can deliver substantial value.
+
+I would divide the reports into eight categories.
+
+A. Showroom reports
+
+Report	What it tells management
+
+Daily vehicle sales	Number and value of vehicles sold
+Model-wise sales	Jupiter, Apache, Raider, XL100, etc.
+Variant-wise sales	Demand by variant
+Colour-wise sales	Colour preferences
+Salesperson performance	Individual sales achievement
+Booking register	All pending bookings
+Booking cancellation	Cancelled bookings and refunds
+Vehicle stock register	Available vehicles
+Chassis-wise stock	Exact vehicle inventory
+Vehicle ageing	Vehicles held for long periods
+Vehicle margin report	Gross margin per vehicle
+Discount report	Discounts by salesperson/model
+Finance penetration	Percentage of financed sales
+Insurance report	Policies arranged and commissions
+RTO pending report	Pending registrations
+Test-drive register	Vehicles and customers involved
+Manufacturer incentive report	Incentives earned and pending
+
+
+B. Service workshop reports
+
+Report	What it tells management
+
+Daily job card register	All vehicles entering workshop
+Open job card report	Vehicles not yet delivered
+Closed job card report	Completed service jobs
+Free-service report	Number of free services performed
+Paid-service report	Paid jobs and collections
+Warranty job register	Warranty-related repairs
+Labour productivity	Technician output
+Labour efficiency	Actual hours versus available hours
+Technician performance	Jobs, quality and productivity
+Average repair order	Average billing per vehicle
+Vehicle turnaround time	Arrival to delivery time
+Repeat repair report	Vehicles returning for the same complaint
+Customer complaint report	Unresolved complaints
+Service reminder report	Upcoming service customers
+Customer retention	Repeat service visits
+Workshop revenue report	Labour and parts income
+
+
+C. Warranty reports
+
+These should be a separate reporting module, not merely a filter in the service report.
+
+Report	Purpose
+
+Warranty claims submitted	Total claims raised
+Claims approved	Total accepted
+Claims rejected	Total rejected
+Claims pending	Not yet settled
+Claim ageing	Days outstanding
+Claim-wise profitability	Recovery versus actual costs
+Model-wise warranty costs	Which models generate more claims
+Part-wise failure analysis	Frequently defective components
+Technician-wise warranty jobs	Workload and quality
+Repeat warranty failures	Same vehicle/component returning
+Old defective parts pending return	Physical control
+Warranty recovery reconciliation	Claims versus TVS credits/payments
+
+
+An especially valuable metric is:
+
+\[
+\text{Warranty Recovery Ratio} =
+\frac{\text{Amount recovered}}{\text{Eligible warranty cost}}
+\times 100
+\]
+
+This will help identify whether the workshop is recovering the amount it is entitled to receive.
+
+D. Free-service reports
+
+Report	Purpose
+
+Free services due	Customers eligible for service
+Free services completed	Services performed
+Free services missed	Lost customer engagement
+Model-wise free-service utilisation	Entitlement utilisation
+Labour value of free services	Actual labour value
+Manufacturer reimbursement	Recoverable amount
+Unclaimed free-service jobs	Completed but not submitted
+Free-service claim ageing	Pending recovery
+Customer-paid items	Parts and consumables billed
+Free-service conversion	Customers returning for paid services
+
+
+E. Spare parts reports
+
+- Daily purchase register.
+- Supplier-wise purchases.
+- Purchase returns.
+- Parts consumption.
+- Job-card-wise parts usage.
+- Warranty parts.
+- Free-service parts.
+- Counter sales.
+- Closing stock.
+- Stock valuation.
+- Stock ageing.
+- Dead stock.
+- Reorder requirements.
+- Stock discrepancy.
+- Gross profit by part number.
+
+F. Accounts and financial reports
+
+Report	Purpose
+
+Daybook	All daily financial transactions
+Cash book	Cash movement
+Bank book	Bank movement
+General ledger	Account-wise transactions
+Trial balance	Accounting balances
+Profit and loss	Business profitability
+Balance sheet	Financial position
+Cash flow	Actual cash movement
+GST sales register	Outward supplies
+GST purchase register	Inward supplies
+GSTR-1 reconciliation	Sales tax reporting
+GSTR-2B reconciliation	Purchase ITC reconciliation
+GST liability	Tax payable
+Customer outstanding	Uncollected customer money
+TVS outstanding	Manufacturer receivable/payable
+Supplier outstanding	Supplier balances
+Expense register	Operating costs
+Payroll register	Salary and deductions
+
+
+G. Customer and CRM reports
+
+- Customer database.
+- Vehicle-wise customer database.
+- Customer purchase history.
+- Complete vehicle service history.
+- Warranty expiry.
+- Free-service due dates.
+- AMC expiry.
+- Customer birthday/engagement campaigns.
+- Inactive customers.
+- Lost customers.
+- Customer feedback.
+- Service satisfaction.
+- Complaint resolution.
+- Follow-up performance.
+
+H. Management reports
+
+These combine all departments.
+
+KPI	Calculation
+
+Total vehicle sales	Vehicle sales value
+Vehicle gross margin	Vehicle revenue minus cost
+Workshop revenue	Service-related revenue
+Workshop gross contribution	Service income less direct service costs
+Parts gross margin	Parts revenue minus parts cost
+Warranty recovery	Warranty claims recovered
+Free-service cost	Actual cost of free-service work
+Revenue per job card	Workshop revenue / closed job cards
+Vehicles serviced per day	Closed job cards / working days
+Customer retention	Returning customers / eligible customers
+Stock turnover	Cost of stock sold / average stock
+Outstanding claims	Pending TVS receivables
+Overall net profit	All income less all expenses
+
+
+
+---
+
+11. Important business documents and vouchers
+
+A dealership ERP should not only maintain accounting entries. It should generate and preserve the source documents behind those entries.
+
+Here is the document inventory I would expect.
+
+Showroom documents
+
+Document	Purpose
+
+Customer enquiry form	Lead generation
+Test-drive form	Test-drive control
+Vehicle booking receipt	Advance collection
+Proforma invoice	Preliminary quotation
+Tax invoice	Final vehicle sale
+Vehicle delivery challan	Delivery record, where applicable
+Vehicle gate pass	Vehicle movement
+Finance application	Loan processing
+Insurance policy	Insurance record
+RTO application/receipt	Registration
+Manufacturer purchase invoice	Vehicle procurement
+Vehicle GRN	Goods receipt
+Stock transfer note	Branch movement
+Credit note	Sales adjustments
+Debit note	Financial adjustments
+
+
+Workshop documents
+
+Document	Purpose
+
+Service appointment	Advance booking
+Vehicle inspection form	Vehicle condition
+Job card	Primary service record
+Repair estimate	Cost estimate
+Customer approval	Work authorisation
+Parts requisition	Requirement from store
+Parts issue voucher	Actual stock issue
+Parts return voucher	Unused parts
+Technician work sheet	Labour record
+Warranty job card	Warranty work
+Free-service job card	Free-service work
+Quality inspection form	Final approval
+Service invoice	Customer billing
+Warranty claim form	Manufacturer recovery
+Warranty credit note	Manufacturer settlement
+Delivery acknowledgement	Vehicle handover
+
+
+Accounts documents
+
+Document	Purpose
+
+Payment voucher	Outgoing payment
+Receipt voucher	Money received
+Contra voucher	Cash/bank transfers
+Journal voucher	Non-cash accounting adjustments
+Purchase voucher	Supplier purchase
+Sales voucher	Sales accounting
+Debit note	Amount recoverable/payable adjustment
+Credit note	Amount reduction/adjustment
+Bank reconciliation	Bank verification
+Petty cash voucher	Small expenses
+Payroll voucher	Salary posting
+Expense voucher	Operational expenses
+
+
+11.1 Sample accounting voucher: Warranty claim
+
+JOURNAL VOUCHER
+
+JV-2026-0081 (Illustration)
+
+Date: 06 December 2026
+
+
+---
+
+Account	Debit	Credit
+
+TVS Warranty Receivable	₹1,600	
+Warranty Recovery Income		₹1,600
+Total	₹1,600	₹1,600
+
+
+Narration: Warranty claim recognised against approved job card JC-00458 and manufacturer claim reference WC-00125.
+
+The voucher must link to the original job card and claim record. This provides an audit trail from the customer complaint to the final financial settlement.
+
+
+---
+
+12. How the dealership should manage manufacturer transactions
+
+This deserves its own module because TVS is not merely a supplier.
+
+The manufacturer relationship can generate multiple financial and inventory transactions.
+
+Manufacturer transaction	Dealership accounting
+
+Vehicle purchase	Vehicle inventory and creditor
+Spare parts purchase	Parts inventory and creditor
+Oil purchase	Oil inventory and creditor
+Vehicle scheme incentive	Incentive receivable/income or purchase adjustment as appropriate
+Sales target incentive	Incentive receivable
+Warranty reimbursement	Warranty receivable/recovery
+Free-service reimbursement	Service claim receivable
+Parts replenishment	Inventory receipt
+Purchase credit note	Creditor/inventory/tax adjustment
+Purchase return	Inventory and creditor adjustment
+Dealer security deposit	Deposit asset
+Manufacturer debit note	Reconciliation and payable
+Manufacturer credit note	Reconciliation and receivable/payable adjustment
+
+
+The software should maintain a dedicated TVS Current Account Ledger.
+
+It should be able to show:
+
+- Opening balance.
+- Vehicle invoices.
+- Parts invoices.
+- Payments to TVS.
+- Credit notes.
+- Debit notes.
+- Incentives.
+- Warranty claims.
+- Free-service claims.
+- Scheme adjustments.
+- Closing balance.
+
+The dealership should be able to reconcile its ledger against TVS statements.
+
+This is particularly important because the dealership may have money receivable from TVS while simultaneously having money payable for vehicle and spare purchases.
+
+These balances should not simply be netted without transaction-level reconciliation.
+
+
+---
+
+13. How I would design the complete dealership ERP
+
+Considering the number of workflows, I would not build this as a simple accounting application.
+
+I would build it as a dealership operating system with integrated bookkeeping.
+
+TVS Dealership ERP
+
+Central transaction and accounting engine
+
+Common customer, vehicle, inventory, document and ledger records
+
+Reporting and analytics engine
+
+Department reports · Profitability · Reconciliation · Management dashboard
+
+13.1 Suggested software modules
+
+I would divide development into these modules:
+
+Module	Main functionality
+
+M01	Organisation, branches and users
+M02	Customer and CRM
+M03	Vehicle master and chassis tracking
+M04	Vehicle procurement and stock
+M05	Showroom sales and billing
+M06	Finance, insurance and RTO
+M07	Service reception and job cards
+M08	Workshop labour and technician management
+M09	Free-service entitlement
+M10	Warranty management
+M11	AMC and extended warranty
+M12	Spare parts inventory
+M13	Purchase and supplier management
+M14	Cash, bank and payment reconciliation
+M15	GST and accounting
+M16	Document and voucher management
+M17	Payroll and operational expenses
+M18	Reports and analytics
+
+
+13.2 The most important database relationships
+
+The database must be designed around a few central entities.
+
+erDiagram
+    CUSTOMER ||--o{ VEHICLE : owns
+    VEHICLE ||--o{ JOB_CARD : receives
+    VEHICLE ||--o{ SERVICE_HISTORY : has
+    VEHICLE ||--o{ WARRANTY_CLAIM : covered_by
+    JOB_CARD ||--o{ LABOUR_LINE : contains
+    JOB_CARD ||--o{ PART_ISSUE : consumes
+    JOB_CARD ||--o{ SERVICE_INVOICE : generates
+    JOB_CARD ||--o{ WARRANTY_CLAIM : may_generate
+    JOB_CARD ||--o{ FREE_SERVICE_RECORD : may_generate
+    PART ||--o{ PART_ISSUE : issued_as
+    PART ||--o{ STOCK_MOVEMENT : tracked_by
+    WARRANTY_CLAIM ||--o{ CLAIM_SETTLEMENT : settled_by
+    SERVICE_INVOICE ||--o{ PAYMENT : receives
+    SERVICE_INVOICE ||--o{ JOURNAL : posts
+    VEHICLE ||--o{ SALES_INVOICE : sold_through
+    SALES_INVOICE ||--o{ PAYMENT : receives
+    JOURNAL ||--o{ LEDGER_ENTRY : contains
+
+The key architectural principle is that a job card should be the central reference for all service-related activities.
+
+For example:
+
+One job card might have:
+
+- One free-service entitlement.
+- Two paid labour operations.
+- Three spare parts issued.
+- One warranty replacement.
+- One customer invoice.
+- One manufacturer warranty claim.
+- Multiple accounting entries.
+
+This should be represented as one connected transaction, not seven disconnected records.
+
+
+---
+
+14. Controls that prevent financial leakage and fraud
+
+A dealership has many opportunities for errors and manipulation. The ERP should have specific controls.
+
+Potential problem	Required control
+
+Vehicle sold without reducing stock	Automatic VIN-based inventory deduction
+Fake service job cards	Customer and vehicle verification
+Free service claimed twice	Unique entitlement validation
+Warranty claim without repair	Job card, evidence and approval
+Spare parts issued without job card	Mandatory issue voucher
+Mechanic uses parts without recording	Technician-wise parts reconciliation
+Customer pays but receipt is missing	Payment-to-invoice matching
+Unapproved discount	Discount authorisation levels
+Cash collection discrepancy	Daily cash closing
+Duplicate warranty claim	Unique claim reference
+Old defective parts disappear	Physical retention register
+Unpaid finance disbursement	Finance receivable ageing
+Unrecorded manufacturer credit note	TVS ledger reconciliation
+Vehicle delivered before payment	Delivery clearance
+Service invoice omitted	Closed job card versus invoice reconciliation
+
+
+I would also introduce a daily exception dashboard:
+
+- Completed job cards without invoices.
+- Parts issued without job cards.
+- Warranty jobs without claims.
+- Approved claims without receipts.
+- Customer payments without invoices.
+- Vehicle deliveries without final settlement.
+- Negative stock.
+- Cash differences.
+- Free services beyond entitlement.
+- Unauthorised discounts.
+
+These reports are often more useful to an owner than ordinary sales dashboards.
+
+
+---
+
+15. What we can establish about the actual TVS operating ecosystem
+
+There are some publicly verifiable details worth distinguishing from our proposed ERP design.
+
+Area	Publicly established information
+
+Dealership structure	Authorised Main Dealer and Authorised Dealer/Sub-dealer
+Infrastructure	Sales, service and spares facilities
+Revenue streams	Vehicles, finance, insurance, service, parts, oil, accessories and value-added services
+Technical support	Dealer training and manufacturer technical support
+Customer service	Authorised service centres and customer feedback mechanisms
+Digital ecosystem	TVS Accelerator App and digital service touchpoints
+Warranty	Model-specific terms and conditions
+Free service	Model-specific service schedules
+Parts distribution	TVS parts distribution and digital initiatives
+
+
+Sources:
+
+- TVS – Become a Dealer (turn551216search0)
+- TVS – Official Warranty Policy (turn551216search1)
+- TVS – Service Offerings (turn551216search10)
+- TVS – Dealer Support (turn551216search41)
+- TVS Annual Report 2024–25 (turn551216search42)
+
+TVS's publicly described dealer ecosystem includes manufacturer support, dealer-facing digital systems and customer-service processes. However, its actual internal DMS screens, dealer accounting manuals, warranty claim codes, reimbursement rates, settlement files and proprietary operational SOPs are not fully available in these public materials.
+
+Therefore, the workflows and vouchers above are a comprehensive proposed operating/accounting model, not a claim that every TVS dealer uses precisely these forms or journal entries.
+
+
+---
+
+16. What I would investigate further before finalising the software
+
+There are five particularly important areas where we should obtain actual dealership documentation.
+
+Investigation priorities (Recommended)
+
+1. TVS dealer management system (DMS)
+
+Actual screens, transaction types, invoice formats, manufacturer integration, reports and data exports.
+
+
+---
+
+2. Free-service and warranty claim procedure
+
+Exact eligibility, labour operation codes, claim calculation, evidence requirements, rejection reasons and settlement procedures.
+
+
+---
+
+3. Manufacturer financial settlement
+
+Vehicle purchase statements, parts statements, credit notes, debit notes, incentives and dealer current-account reconciliation.
+
+
+---
+
+4. Real workshop documents
+
+Job cards, estimates, parts issue slips, technician sheets, customer invoices and warranty claim documents.
+
+
+---
+
+5. Actual dealership accounts
+
+Chart of accounts, trial balance, GST registers, purchase/sales registers, bank reconciliation and P&L.
+
+17. My recommendation: Build around actual transactions, not just accounting vouchers
+
+There is a very important difference between traditional bookkeeping software and the system we should build.
+
+Traditional bookkeeping records that ₹1,600 is receivable from TVS.
+
+A dealership operating system should know:
+
+- Which customer brought the vehicle?
+- Which vehicle was serviced?
+- Which job card generated the claim?
+- What defect was identified?
+- Which part was replaced?
+- Which technician performed the repair?
+- What was the actual cost?
+- What amount was submitted?
+- What amount was approved?
+- What amount was received?
+- What amount remains outstanding?
+
+The accounting voucher should be generated from these underlying transactions.
+
+That way, the same data powers inventory, workshop management, warranty accounting, GST, customer service and profitability reporting.
+
+
+---
+
+18. One important question about the dealership we are studying
+
+I want to establish the operational scope before going into the actual bill-of-entry formats, journal entries, database tables and report specifications.
+
+1. Which type of TVS dealership are we modelling?
+
+Full 3S dealership – showroom, service and spares
+
+Showroom with a small service centre
+
+Authorised service centre only
+
+Multiple branches / main dealer with sub-dealers
+
+
+---
+
+2. What is the main objective?
+
+Develop complete dealership ERP/bookkeeping software
+
+Understand actual accounting and all financial entries
+
+Audit and monitor an existing dealership
+
+All three
+
+
+---
+
+3. What documentation can we access?
+
+Only publicly available information
+
+Sample invoices, job cards and accounting documents
+
+Actual DMS screenshots or reports
+
+Documents, DMS and dealership staff for process understanding
+
+[Continue investigation]
+
+My ultimate objective would be to trace every rupee and every physical item from its origin to its final destination, including vehicle procurement, sales margin, free-service costs, warranty reimbursements, spare parts consumption, manufacturer settlements, customer collections and final dealership profit. That will give us a genuinely complete bookkeeping and operational system rather than just another billing application.

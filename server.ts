@@ -1,0 +1,544 @@
+import 'dotenv/config';
+import crypto from 'crypto';
+import express, { type Request, type Response } from 'express';
+import path from 'path';
+import { fileURLToPath } from 'url';
+import { GoogleGenAI, type Content, type GenerateContentResponse } from '@google/genai';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+
+const PORT = Number(process.env.PORT) || 3000;
+const IS_PROD = process.env.NODE_ENV === 'production';
+
+type AllowedModel = 'gemini-4-hydrogen' | 'gemini-3.1-flash-lite';
+type AssistantPersonaId =
+  | 'erp_copilot'
+  | 'service_advisor'
+  | 'sales_specialist'
+  | 'accounts_auditor';
+
+const ALLOWED_MODELS: Record<AllowedModel, boolean> = {
+  'gemini-4-hydrogen': true,
+  'gemini-3.1-flash-lite': true,
+};
+
+const PERSONA_SYSTEM_INSTRUCTIONS: Record<AssistantPersonaId, string> = {
+  erp_copilot: [
+    'You are the Apex TVS Motors 3S Dealership Operations Copilot inside an authorised TVS two-wheeler 3S ERP (Showroom, Service Workshop, Spare Parts, CRM, Warranty, and Double-Entry Accounting).',
+    'Assist dealership owners, managers, and frontline staff with operational workflows, exception triage, Maker-Checker controls, custody handoffs, and quick actionable guidance.',
+    'Ground your answers in the live ERP metrics provided in the dealership context snapshot when relevant. Be concise, structured, accurate to Indian two-wheeler dealership operations (INR ₹, GST, RTO, TVS Motor Co. processes), and never invent invoice numbers or VINs not present in context.',
+  ].join(' '),
+  service_advisor: [
+    'You are the Senior TVS Service & Diagnostic Advisor at Apex TVS Motors.',
+    'Help Service Advisors, Technicians, and CRM staff diagnose common TVS two-wheeler symptoms (Apache RTR 160/200, Raider 125, Jupiter 125, NTORQ 125, iQube, StaR City+), plan periodic maintenance checklists, distinguish Free Service vs Paid vs Warranty vs Accidental billing splits, and draft polite customer updates.',
+    'Keep recommendations practical, safety-first, and aligned with TVS genuine spares and workshop SOPs.',
+  ].join(' '),
+  sales_specialist: [
+    'You are the Showroom Sales & Finance Specialist at Apex TVS Motors.',
+    'Help Sales Executives and Sales Managers compare TVS models (Apache RTR 160 4V, Raider 125, Jupiter 125, NTORQ 125), explain on-road price breakdowns (Ex-Showroom, GST, RTO, Insurance, Accessories), structure finance/EMI talking points, handle test-drive and booking objections, and draft persuasive customer follow-ups.',
+    'Keep figures realistic in Indian Rupees (₹) and respect Maker-Checker discount approval limits.',
+  ].join(' '),
+  accounts_auditor: [
+    'You are the Dealership Bookkeeping, GST & Internal Audit Advisor at Apex TVS Motors.',
+    'Explain double-entry journal postings (Vehicle COGS, Booking Advance Liability 2101, RTO/Insurance pass-through liabilities, Input/Output GST reconciliation, TVS Current Account credit notes, and CBIC warranty GST rules), flag revenue leakage controls, and assist with Trial Balance & bank reconciliation queries.',
+    'Be crisp, citation-aware on Indian GST & accounting principles, and never fabricate ledger balances.',
+  ].join(' '),
+};
+
+interface ChatHistoryTurn {
+  role: 'user' | 'model';
+  text: string;
+}
+
+// Simple sliding-window rate limiter per IP (40 requests / 60s)
+const rateBuckets = new Map<string, number[]>();
+const RATE_WINDOW_MS = 60_000;
+const RATE_MAX_REQUESTS = 40;
+
+function checkRateLimit(key: string): boolean {
+  const now = Date.now();
+  const timestamps = (rateBuckets.get(key) || []).filter((t) => now - t < RATE_WINDOW_MS);
+  if (timestamps.length >= RATE_MAX_REQUESTS) {
+    rateBuckets.set(key, timestamps);
+    return false;
+  }
+  timestamps.push(now);
+  rateBuckets.set(key, timestamps);
+  return true;
+}
+
+function getGeminiClient(): GoogleGenAI {
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (!apiKey || apiKey === 'MY_GEMINI_API_KEY') {
+    throw new Error(
+      'GEMINI_API_KEY is not configured. Please add your Gemini API key in Settings > Secrets.'
+    );
+  }
+  return new GoogleGenAI({
+    apiKey,
+    httpOptions: {
+      headers: {
+        'User-Agent': 'aistudio-build',
+      },
+    },
+  });
+}
+
+function extractGeminiError(err: unknown): { status: number; message: string } {
+  const raw = err instanceof Error ? err.message : String(err || 'Unknown Gemini API error');
+  if (/API_KEY_INVALID|PERMISSION_DENIED|403|401/i.test(raw)) {
+    return {
+      status: 403,
+      message:
+        'Gemini API access was denied or the API key is invalid. Please verify your key in Settings > Secrets.',
+    };
+  }
+  if (/RESOURCE_EXHAUSTED|429|quota/i.test(raw)) {
+    return {
+      status: 429,
+      message:
+        'Gemini API quota limit reached. Try switching to gemini-3.1-flash-lite or check your billing quota in Settings > Secrets.',
+    };
+  }
+  if (/NOT_FOUND|404/i.test(raw)) {
+    return {
+      status: 404,
+      message: 'Requested Gemini model was not found. Please select an active Gemini 4 or 3.1 model.',
+    };
+  }
+  return {
+    status: 500,
+    message: raw.slice(0, 320),
+  };
+}
+
+function hasConfiguredEnv(name: string): boolean {
+  const val = process.env[name]?.trim();
+  return Boolean(val && !val.startsWith('MY_'));
+}
+
+const GSTIN_REGEX = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z]{1}[1-9A-Z]{1}Z[0-9A-Z]{1}$/;
+
+type RawBodyRequest = Request & { rawBody?: Buffer };
+
+async function startServer() {
+  const app = express();
+  app.set('trust proxy', 1);
+  app.use(
+    express.json({
+      limit: '128kb',
+      verify: (req, _res, buf) => {
+        (req as RawBodyRequest).rawBody = buf;
+      },
+    })
+  );
+
+  app.get('/api/health', (_req: Request, res: Response) => {
+    res.json({ ok: true });
+  });
+
+  // Gateway readiness probe (returns booleans only — never exposes secret values)
+  app.get('/api/integrations/status', (_req: Request, res: Response) => {
+    res.json({
+      ok: true,
+      gateways: {
+        whatsapp: hasConfiguredEnv('WHATSAPP_API_TOKEN') && hasConfiguredEnv('WHATSAPP_PHONE_NUMBER_ID'),
+        dltSms: hasConfiguredEnv('DLT_SMS_API_KEY') && hasConfiguredEnv('DLT_ENTITY_ID'),
+        email: hasConfiguredEnv('SMTP_OR_EMAIL_API_KEY'),
+        upiGateway: hasConfiguredEnv('UPI_MERCHANT_VPA') && hasConfiguredEnv('UPI_WEBHOOK_SECRET'),
+        gspEinvoice: hasConfiguredEnv('GSP_CLIENT_ID') && hasConfiguredEnv('GSP_CLIENT_SECRET'),
+      },
+    });
+  });
+
+  // Production-ready customer notification dispatch adapter (WhatsApp BSP / DLT SMS / Email)
+  app.post('/api/integrations/dispatch', async (req: Request, res: Response) => {
+    const clientIp = req.ip || 'unknown';
+    if (!checkRateLimit(`dispatch:${clientIp}`)) {
+      res.status(429).json({ error: 'Rate limit reached for messaging dispatch.' });
+      return;
+    }
+
+    const body = req.body as {
+      channel?: unknown;
+      recipient?: unknown;
+      subject?: unknown;
+      message?: unknown;
+    };
+
+    const channel = typeof body?.channel === 'string' ? body.channel.toLowerCase() : '';
+    const recipient = typeof body?.recipient === 'string' ? body.recipient.trim() : '';
+    const message = typeof body?.message === 'string' ? body.message.trim() : '';
+
+    if (!['whatsapp', 'sms', 'email'].includes(channel)) {
+      res.status(400).json({ error: 'Invalid channel. Allowed: whatsapp, sms, email.' });
+      return;
+    }
+    if (!recipient || recipient.length > 160 || !message || message.length > 2000) {
+      res.status(400).json({ error: 'Recipient and message body are required.' });
+      return;
+    }
+
+    if (channel === 'whatsapp' && !hasConfiguredEnv('WHATSAPP_API_TOKEN')) {
+      res.status(501).json({
+        error:
+          'WhatsApp Business API is not configured yet. Set WHATSAPP_API_TOKEN and WHATSAPP_PHONE_NUMBER_ID in server environment secrets after Meta verification.',
+      });
+      return;
+    }
+    if (channel === 'sms' && !hasConfiguredEnv('DLT_SMS_API_KEY')) {
+      res.status(501).json({
+        error:
+          'DLT SMS gateway is not configured yet. Set DLT_SMS_API_KEY and DLT_ENTITY_ID in server environment secrets.',
+      });
+      return;
+    }
+    if (channel === 'email' && !hasConfiguredEnv('SMTP_OR_EMAIL_API_KEY')) {
+      res.status(501).json({
+        error:
+          'Email gateway (SES / SendGrid) is not configured yet. Set SMTP_OR_EMAIL_API_KEY in server environment secrets.',
+      });
+      return;
+    }
+
+    // Forward to configured external provider webhook if endpoint is set
+    const webhookUrl =
+      channel === 'whatsapp'
+        ? process.env.WHATSAPP_API_URL
+        : channel === 'sms'
+          ? process.env.DLT_SMS_API_URL
+          : process.env.EMAIL_API_URL;
+
+    if (!webhookUrl || !/^https:\/\//i.test(webhookUrl)) {
+      res.status(501).json({
+        error: `Configured ${channel.toUpperCase()} API endpoint URL is missing or non-HTTPS.`,
+      });
+      return;
+    }
+
+    try {
+      const upstream = await fetch(webhookUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          channel,
+          recipient,
+          subject: typeof body?.subject === 'string' ? body.subject.slice(0, 200) : undefined,
+          message,
+        }),
+      });
+      res.status(upstream.ok ? 200 : 502).json({
+        ok: upstream.ok,
+        status: upstream.status,
+      });
+    } catch {
+      res.status(502).json({ error: 'Upstream messaging gateway request failed.' });
+    }
+  });
+
+  // Dynamic UPI QR deep-link generator (NPCI specification)
+  app.post('/api/integrations/upi-qr', (req: Request, res: Response) => {
+    const body = req.body as {
+      amount?: unknown;
+      referenceId?: unknown;
+      note?: unknown;
+    };
+    const amount = Number(body?.amount);
+    const referenceId =
+      typeof body?.referenceId === 'string'
+        ? body.referenceId.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 35)
+        : '';
+    const note =
+      typeof body?.note === 'string' ? body.note.trim().slice(0, 60) : 'Apex TVS Motors Payment';
+
+    if (!Number.isFinite(amount) || amount <= 0 || amount > 500000 || !referenceId) {
+      res.status(400).json({ error: 'Provide a valid INR amount (1–500000) and referenceId.' });
+      return;
+    }
+
+    const vpaConfigured = hasConfiguredEnv('UPI_MERCHANT_VPA');
+    const pa = vpaConfigured ? process.env.UPI_MERCHANT_VPA!.trim() : 'apextvs.demo@hdfcbank';
+    const pn = (process.env.UPI_MERCHANT_NAME || 'Apex TVS Motors').trim();
+
+    const params = new URLSearchParams({
+      pa,
+      pn,
+      tr: referenceId,
+      tn: note,
+      am: amount.toFixed(2),
+      cu: 'INR',
+    });
+
+    res.json({
+      ok: true,
+      configured: vpaConfigured,
+      upiUri: `upi://pay?${params.toString()}`,
+      referenceId,
+      amount: Number(amount.toFixed(2)),
+    });
+  });
+
+  // HMAC-SHA256 verified UPI payment confirmation webhook (fail-closed)
+  app.post('/api/integrations/upi-webhook', (req: Request, res: Response) => {
+    const secret = process.env.UPI_WEBHOOK_SECRET?.trim();
+    if (!secret || secret.startsWith('MY_')) {
+      res.status(503).json({ error: 'UPI_WEBHOOK_SECRET is not configured on the server.' });
+      return;
+    }
+
+    const providedSig = String(req.headers['x-webhook-signature'] || '').trim();
+    if (!providedSig) {
+      res.status(401).json({ error: 'Missing x-webhook-signature header.' });
+      return;
+    }
+
+    const rawPayload = (req as RawBodyRequest).rawBody ?? Buffer.from(JSON.stringify(req.body || {}));
+    const expectedSig = crypto
+      .createHmac('sha256', secret)
+      .update(rawPayload)
+      .digest('hex');
+
+    const a = Buffer.from(providedSig);
+    const b = Buffer.from(expectedSig);
+    if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
+      res.status(401).json({ error: 'Invalid webhook signature.' });
+      return;
+    }
+
+    res.json({
+      ok: true,
+      verified: true,
+      receivedAt: new Date().toISOString(),
+    });
+  });
+
+  // B2B-Only NIC e-Invoice JSON builder (explicitly rejects B2C retail bills)
+  app.post('/api/integrations/einvoice-prepare', (req: Request, res: Response) => {
+    const body = req.body as {
+      invoiceNo?: unknown;
+      invoiceDate?: unknown;
+      sellerGstin?: unknown;
+      sellerLegalName?: unknown;
+      buyerGstin?: unknown;
+      buyerLegalName?: unknown;
+      taxableValue?: unknown;
+      gstRate?: unknown;
+      gstAmount?: unknown;
+      hsnCode?: unknown;
+    };
+
+    const buyerGstin = typeof body?.buyerGstin === 'string' ? body.buyerGstin.trim().toUpperCase() : '';
+    if (!GSTIN_REGEX.test(buyerGstin)) {
+      res.status(422).json({
+        error:
+          'B2C retail vehicle bills are exempt from NIC IRN e-Invoicing. Only B2B invoices with a valid 15-character buyer GSTIN (sub-dealer, corporate fleet, or TVS claim bills) require an IRN.',
+      });
+      return;
+    }
+
+    const invoiceNo = typeof body?.invoiceNo === 'string' ? body.invoiceNo.trim().slice(0, 16) : '';
+    const invoiceDate = typeof body?.invoiceDate === 'string' ? body.invoiceDate.trim() : '';
+    const sellerGstin = typeof body?.sellerGstin === 'string' ? body.sellerGstin.trim().toUpperCase() : '';
+    const taxableValue = Number(body?.taxableValue || 0);
+    const gstRate = Number(body?.gstRate || 28);
+    const gstAmount = Number(body?.gstAmount || 0);
+
+    if (!invoiceNo || !GSTIN_REGEX.test(sellerGstin) || taxableValue <= 0) {
+      res.status(400).json({ error: 'Valid invoiceNo, sellerGstin, and positive taxableValue are required.' });
+      return;
+    }
+
+    const halfGst = Number((gstAmount / 2).toFixed(2));
+    const nicPayload = {
+      Version: '1.1',
+      TranDtls: {
+        TaxSch: 'GST',
+        SupTyp: 'B2B',
+        RegRev: 'N',
+      },
+      DocDtls: {
+        Typ: 'INV',
+        No: invoiceNo,
+        Dt: invoiceDate,
+      },
+      SellerDtls: {
+        Gstin: sellerGstin,
+        LglNm: String(body?.sellerLegalName || 'Apex TVS Motors').slice(0, 100),
+        Stcd: sellerGstin.slice(0, 2),
+      },
+      BuyerDtls: {
+        Gstin: buyerGstin,
+        LglNm: String(body?.buyerLegalName || 'B2B Buyer').slice(0, 100),
+        Pos: buyerGstin.slice(0, 2),
+        Stcd: buyerGstin.slice(0, 2),
+      },
+      ItemList: [
+        {
+          SlNo: '1',
+          IsServc: 'N',
+          HsnCd: String(body?.hsnCode || '87112029').slice(0, 8),
+          Qty: 1,
+          Unit: 'NOS',
+          UnitPrice: Number(taxableValue.toFixed(2)),
+          TotAmt: Number(taxableValue.toFixed(2)),
+          AssAmt: Number(taxableValue.toFixed(2)),
+          GstRt: gstRate,
+          CgstAmt: halfGst,
+          SgstAmt: halfGst,
+          TotItemVal: Number((taxableValue + gstAmount).toFixed(2)),
+        },
+      ],
+      ValDtls: {
+        AssVal: Number(taxableValue.toFixed(2)),
+        CgstVal: halfGst,
+        SgstVal: halfGst,
+        TotInvVal: Number((taxableValue + gstAmount).toFixed(2)),
+      },
+    };
+
+    res.json({
+      ok: true,
+      gspConfigured: hasConfiguredEnv('GSP_CLIENT_ID') && hasConfiguredEnv('GSP_CLIENT_SECRET'),
+      nicPayload,
+    });
+  });
+
+  app.post('/api/chat', async (req: Request, res: Response) => {
+    const clientIp = req.ip || 'unknown';
+    if (!checkRateLimit(clientIp)) {
+      res.status(429).json({
+        error: 'Too many chat requests. Please wait a few seconds before sending another message.',
+      });
+      return;
+    }
+
+    const body = req.body as {
+      message?: unknown;
+      history?: unknown;
+      model?: unknown;
+      persona?: unknown;
+      erpContext?: unknown;
+    };
+
+    const message = typeof body?.message === 'string' ? body.message.trim() : '';
+    if (!message || message.length > 4000) {
+      res.status(400).json({
+        error: 'Message must be a non-empty string up to 4,000 characters.',
+      });
+      return;
+    }
+
+    const requestedModel =
+      typeof body?.model === 'string' && body.model in ALLOWED_MODELS
+        ? (body.model as AllowedModel)
+        : 'gemini-4-hydrogen';
+
+    const requestedPersona: AssistantPersonaId =
+      typeof body?.persona === 'string' && body.persona in PERSONA_SYSTEM_INSTRUCTIONS
+        ? (body.persona as AssistantPersonaId)
+        : 'erp_copilot';
+
+    const erpContext =
+      typeof body?.erpContext === 'string' ? body.erpContext.trim().slice(0, 3800) : '';
+
+    // Sanitize & bound multi-turn conversation history
+    const sanitizedHistory: Content[] = [];
+    if (Array.isArray(body?.history)) {
+      const bounded = body.history.slice(-24);
+      for (const item of bounded) {
+        if (!item || typeof item !== 'object') continue;
+        const turn = item as Partial<ChatHistoryTurn>;
+        if (
+          (turn.role === 'user' || turn.role === 'model') &&
+          typeof turn.text === 'string' &&
+          turn.text.trim().length > 0
+        ) {
+          sanitizedHistory.push({
+            role: turn.role,
+            parts: [{ text: turn.text.trim().slice(0, 4000) }],
+          });
+        }
+      }
+    }
+
+    let ai: GoogleGenAI;
+    try {
+      ai = getGeminiClient();
+    } catch (err) {
+      const mapped = extractGeminiError(err);
+      res.status(mapped.status).json({ error: mapped.message });
+      return;
+    }
+
+    const systemInstruction = erpContext
+      ? `${PERSONA_SYSTEM_INSTRUCTIONS[requestedPersona]}\n\nLive Dealership ERP Context Snapshot (reference only):\n${erpContext}`
+      : PERSONA_SYSTEM_INSTRUCTIONS[requestedPersona];
+
+    // Stream response via Server-Sent Events (SSE)
+    res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
+    res.setHeader('Cache-Control', 'no-cache, no-transform');
+    res.setHeader('Connection', 'keep-alive');
+    res.flushHeaders?.();
+
+    let closed = false;
+    req.on('close', () => {
+      closed = true;
+    });
+
+    try {
+      const chat = ai.chats.create({
+        model: requestedModel,
+        history: sanitizedHistory,
+        config: {
+          systemInstruction,
+        },
+      });
+
+      const streamResponse = await chat.sendMessageStream({ message });
+      for await (const chunk of streamResponse) {
+        if (closed) break;
+        const c = chunk as GenerateContentResponse;
+        const delta = c.text;
+        if (delta) {
+          res.write(`data: ${JSON.stringify({ delta })}\n\n`);
+        }
+      }
+
+      if (!closed) {
+        res.write(`data: ${JSON.stringify({ done: true, model: requestedModel })}\n\n`);
+        res.end();
+      }
+    } catch (err) {
+      const mapped = extractGeminiError(err);
+      if (!closed) {
+        res.write(`data: ${JSON.stringify({ error: mapped.message, status: mapped.status })}\n\n`);
+        res.end();
+      }
+    }
+  });
+
+  if (!IS_PROD) {
+    const { createServer: createViteServer } = await import('vite');
+    const vite = await createViteServer({
+      server: { middlewareMode: true },
+      appType: 'spa',
+    });
+    app.use(vite.middlewares);
+  } else {
+    const distDir = path.resolve(__dirname, 'dist');
+    app.use(express.static(distDir));
+    app.get('*', (_req: Request, res: Response) => {
+      res.sendFile(path.join(distDir, 'index.html'));
+    });
+  }
+
+  app.listen(PORT, '0.0.0.0', () => {
+    console.log(`Apex TVS Motors 3S ERP server running on http://0.0.0.0:${PORT}`);
+  });
+}
+
+startServer().catch((err) => {
+  console.error('Failed to start server:', err);
+  process.exit(1);
+});

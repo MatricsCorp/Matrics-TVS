@@ -1,0 +1,213 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Non-PII operational profile for an authenticated dealership ERP user.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "role": { "type": "string" },
+        "roles": { "type": "array" },
+        "tenantId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "department": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "active": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "role", "tenantId", "department", "active", "createdAt", "updatedAt"]
+    },
+    "UserPrivatePii": {
+      "title": "UserPrivatePii",
+      "description": "Isolated Personally Identifiable Information for a user.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "format": "email", "minLength": 3, "maxLength": 160 },
+        "phone": { "type": "string", "minLength": 0, "maxLength": 32 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "updatedAt"]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Trusted administrator grant document keyed by Firebase Auth UID.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "grantedBy": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "grantedBy", "createdAt"]
+    },
+    "DealershipTenant": {
+      "title": "DealershipTenant",
+      "description": "Root dealership organization controlling tenant-scoped ERP access and accounting period locks.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "dealershipName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "dealerCode": { "type": "string", "minLength": 2, "maxLength": 40 },
+        "city": { "type": "string", "minLength": 2, "maxLength": 64 },
+        "gstin": { "type": "string", "minLength": 10, "maxLength": 20 },
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "closedPeriods": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "dealershipName", "dealerCode", "city", "gstin", "ownerUid", "closedPeriods", "createdAt", "updatedAt"]
+    },
+    "DealershipMember": {
+      "title": "DealershipMember",
+      "description": "Master Gate subcollection entry linking an authenticated user UID to a dealership tenant and multi-role RBAC.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "tenantId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "role": { "type": "string", "minLength": 2, "maxLength": 40 },
+        "roles": { "type": "array" },
+        "status": { "type": "string", "enum": ["Active", "Suspended"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "tenantId", "role", "status", "createdAt", "updatedAt"]
+    },
+    "ImmutableJournalRecord": {
+      "title": "ImmutableJournalRecord",
+      "description": "Append-only double-entry accounting journal voucher record. Updates and deletes are strictly forbidden.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "tenantId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdByUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "voucherType": { "type": "string", "minLength": 2, "maxLength": 48 },
+        "date": { "type": "string", "minLength": 8, "maxLength": 20 },
+        "payload": { "type": "object" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "tenantId", "createdByUid", "voucherType", "date", "payload", "createdAt"]
+    },
+    "ApprovalWorkflowRecord": {
+      "title": "ApprovalWorkflowRecord",
+      "description": "Maker-Checker protected approval document enforcing makerUid != checkerUid and optimistic concurrency.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "tenantId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "makerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "checkerUid": { "type": "string", "minLength": 0, "maxLength": 128 },
+        "status": { "type": "string", "enum": ["Pending Approval", "Escalated", "Flagged", "Approved", "Rejected"] },
+        "revision": { "type": "number" },
+        "payload": { "type": "object" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "tenantId", "makerUid", "status", "revision", "payload", "createdAt", "updatedAt"]
+    },
+    "ScopedEntityRecord": {
+      "title": "ScopedEntityRecord",
+      "description": "Per-record normalized ERP document with strict revision == existing + 1 optimistic concurrency.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "tenantId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "entityType": { "type": "string", "minLength": 2, "maxLength": 48 },
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "updatedByUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "revision": { "type": "number" },
+        "payload": { "type": "object" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "tenantId", "entityType", "ownerUid", "updatedByUid", "revision", "payload", "createdAt", "updatedAt"]
+    },
+    "ErpDomainSlice": {
+      "title": "ErpDomainSlice",
+      "description": "Legacy read-only slice archive retained strictly for one-time migration to per-record collections.",
+      "type": "object",
+      "properties": {
+        "sliceId": { "type": "string", "enum": ["core", "showroom", "workshop", "spares", "accounts", "ops3s"] },
+        "tenantId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "updatedByUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "revision": { "type": "number" },
+        "data": { "type": "object" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["sliceId", "tenantId", "ownerUid", "updatedByUid", "revision", "data", "createdAt", "updatedAt"]
+    },
+    "AuditTrailEvent": {
+      "title": "AuditTrailEvent",
+      "description": "Immutable append-only dealership audit and custody movement event record.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "tenantId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "actorUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "actorRole": { "type": "string", "minLength": 2, "maxLength": 40 },
+        "module": { "type": "string", "minLength": 2, "maxLength": 64 },
+        "action": { "type": "string", "minLength": 2, "maxLength": 240 },
+        "outcome": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "tenantId", "actorUid", "actorRole", "module", "action", "outcome", "createdAt"]
+    },
+    "AttendanceEvent": {
+      "title": "AttendanceEvent",
+      "description": "Real-time geo-fenced check-in/check-out attendance event broadcast to dealership admins.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "tenantId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "actorUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "employeeId": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "employeeName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "role": { "type": "string", "minLength": 2, "maxLength": 40 },
+        "department": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "eventType": { "type": "string", "enum": ["CHECK_IN", "CHECK_OUT", "OUTSIDE_FENCE"] },
+        "lat": { "type": "number" },
+        "lng": { "type": "number" },
+        "distanceMeters": { "type": "number" },
+        "withinGeofence": { "type": "boolean" },
+        "message": { "type": "string", "minLength": 2, "maxLength": 280 },
+        "acknowledged": { "type": "boolean" },
+        "acknowledgedBy": { "type": "string", "minLength": 0, "maxLength": 100 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "tenantId",
+        "actorUid",
+        "employeeId",
+        "employeeName",
+        "role",
+        "department",
+        "eventType",
+        "lat",
+        "lng",
+        "distanceMeters",
+        "withinGeofence",
+        "message",
+        "acknowledged",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": { "schema": { "$ref": "#/entities/UserProfile" }, "description": "Non-PII operational profile per authenticated user." },
+    "/users/{userId}/private/{docId}": { "schema": { "$ref": "#/entities/UserPrivatePii" }, "description": "Isolated PII document strictly restricted to owner or verified admin." },
+    "/admins/{userId}": { "schema": { "$ref": "#/entities/AdminRecord" }, "description": "Trusted administrator lookup registry." },
+    "/dealerships/{tenantId}": { "schema": { "$ref": "#/entities/DealershipTenant" }, "description": "Root dealership organization metadata and locked accounting periods." },
+    "/dealerships/{tenantId}/members/{memberUid}": { "schema": { "$ref": "#/entities/DealershipMember" }, "description": "Master Gate membership subcollection granting multi-role tenant-scoped access." },
+    "/dealerships/{tenantId}/journals/{journalId}": { "schema": { "$ref": "#/entities/ImmutableJournalRecord" }, "description": "Append-only double-entry accounting vouchers; updates and deletes strictly denied." },
+    "/dealerships/{tenantId}/approvals/{approvalId}": { "schema": { "$ref": "#/entities/ApprovalWorkflowRecord" }, "description": "Maker-Checker approval workflow enforcing makerUid != checkerUid and terminal state lock." },
+    "/dealerships/{tenantId}/accountsRecords/{recordId}": { "schema": { "$ref": "#/entities/ScopedEntityRecord" }, "description": "Role-gated per-record financial sub-ledger documents with strict revision concurrency." },
+    "/dealerships/{tenantId}/opsRecords/{recordId}": { "schema": { "$ref": "#/entities/ScopedEntityRecord" }, "description": "Per-record operational documents (vehicles, job cards, bookings, parts, CRM, chat) with strict revision concurrency." },
+    "/dealerships/{tenantId}/slices/{sliceId}": { "schema": { "$ref": "#/entities/ErpDomainSlice" }, "description": "Legacy read-only migration archive (writes disabled)." },
+    "/dealerships/{tenantId}/auditEvents/{eventId}": { "schema": { "$ref": "#/entities/AuditTrailEvent" }, "description": "Immutable append-only audit trail events per dealership." },
+    "/dealerships/{tenantId}/attendanceEvents/{eventId}": { "schema": { "$ref": "#/entities/AttendanceEvent" }, "description": "Real-time geo-attendance check-in/out stream powering live admin notifications." }
+  }
+}

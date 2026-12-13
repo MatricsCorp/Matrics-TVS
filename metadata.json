@@ -1,0 +1,8 @@
+{
+  "name": "Remix Apex TVS Motors — 3S Dealership ERP",
+  "description": "Complete working TVS authorised 3S dealership operating system integrating Showroom sales, VIN inventory, Service workshop job cards, Free-service \u0026 Warranty claims with GST compliance, Spare parts, TVS manufacturer current account, and double-entry bookkeeping.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

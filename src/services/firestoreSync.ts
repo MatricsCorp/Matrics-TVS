@@ -1,0 +1,944 @@
+import { type User } from 'firebase/auth';
+import {
+  collection,
+  doc,
+  getDoc,
+  getDocs,
+  limit,
+  onSnapshot,
+  query,
+  runTransaction,
+  serverTimestamp,
+  setDoc,
+  updateDoc,
+  where,
+  type Unsubscribe,
+} from 'firebase/firestore';
+import { db, handleFirestoreError, OperationType } from '../firebase';
+import {
+  AdminAttendanceAlert,
+  ApprovalRequest,
+  ErpState,
+  JournalVoucher,
+  UserRole,
+} from '../types/erp';
+
+const BOOTSTRAPPED_ADMIN_EMAIL = 'upendra.matrix@gmail.com';
+
+type FinancialArrayKey =
+  | 'tvsLedger'
+  | 'payments'
+  | 'bankReconEntries'
+  | 'cashHandovers'
+  | 'creditNotes'
+  | 'approvalLimits'
+  | 'tenants'
+  | 'users'
+  | 'registeredDevices';
+
+type OpsArrayKey =
+  | 'vehicles'
+  | 'bookings'
+  | 'vehicleSales'
+  | 'jobCards'
+  | 'warrantyClaims'
+  | 'freeServiceClaims'
+  | 'spareParts'
+  | 'partsIssueVouchers'
+  | 'stockMovements'
+  | 'counterSales'
+  | 'customers'
+  | 'workflowMovements'
+  | 'gatePasses'
+  | 'testDrives'
+  | 'pdiChecklists'
+  | 'serviceGatePasses'
+  | 'stockAudits'
+  | 'quotations'
+  | 'accessoryInvoices'
+  | 'transportDamageReports'
+  | 'documentAttachments'
+  | 'attendancePunches'
+  | 'serviceReminderDrafts'
+  | 'aiChatThreads'
+  | 'salesLeads'
+  | 'auditQueries'
+  | 'subDealerOrders'
+  | 'supplierOrders'
+  | 'customerAppointments'
+  | 'amcContracts'
+  | 'recallCampaigns'
+  | 'externalParticipants'
+  | 'supportAccessLogs';
+
+const FINANCIAL_KEYS: FinancialArrayKey[] = [
+  'tvsLedger',
+  'payments',
+  'bankReconEntries',
+  'cashHandovers',
+  'creditNotes',
+  'approvalLimits',
+  'tenants',
+  'users',
+  'registeredDevices',
+];
+
+const OPS_KEYS: OpsArrayKey[] = [
+  'vehicles',
+  'bookings',
+  'vehicleSales',
+  'jobCards',
+  'warrantyClaims',
+  'freeServiceClaims',
+  'spareParts',
+  'partsIssueVouchers',
+  'stockMovements',
+  'counterSales',
+  'customers',
+  'workflowMovements',
+  'gatePasses',
+  'testDrives',
+  'pdiChecklists',
+  'serviceGatePasses',
+  'stockAudits',
+  'quotations',
+  'accessoryInvoices',
+  'transportDamageReports',
+  'documentAttachments',
+  'attendancePunches',
+  'serviceReminderDrafts',
+  'aiChatThreads',
+  'salesLeads',
+  'auditQueries',
+  'subDealerOrders',
+  'supplierOrders',
+  'customerAppointments',
+  'amcContracts',
+  'recallCampaigns',
+  'externalParticipants',
+  'supportAccessLogs',
+];
+
+export interface RecordSnapshotMap {
+  hashes: Record<string, string>;
+  revisions: Record<string, number>;
+}
+
+function sanitizeId(raw: string): string {
+  return raw.replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 96) || 'rec';
+}
+
+function sanitizeForFirestore<T>(value: T): T {
+  if (Array.isArray(value)) {
+    return value.map((item) => sanitizeForFirestore(item)) as unknown as T;
+  }
+  if (value !== null && typeof value === 'object') {
+    const out: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
+      if (v !== undefined) {
+        out[k] = sanitizeForFirestore(v);
+      }
+    }
+    return out as T;
+  }
+  return value;
+}
+
+function getItemPrimaryId(entityType: string, item: Record<string, unknown>): string {
+  if (entityType === 'vehicles' && typeof item.vin === 'string') return item.vin;
+  if (entityType === 'spareParts' && typeof item.partNumber === 'string') return item.partNumber;
+  if (typeof item.id === 'string') return item.id;
+  return String(item.vin || item.partNumber || Date.now());
+}
+
+function buildConfigPayload(state: ErpState): Record<string, unknown> {
+  return sanitizeForFirestore({
+    activeTenantId: state.activeTenantId,
+    currentUserId: state.currentUserId,
+    productionRoleLock: state.productionRoleLock,
+    dealershipName: state.dealershipName,
+    dealerCode: state.dealerCode,
+    gstin: state.gstin,
+    branchCity: state.branchCity,
+    openingCash: state.openingCash,
+    closedPeriods: state.closedPeriods.slice(0, 24),
+    geofenceConfig: state.geofenceConfig,
+    serviceTriggerPolicy: state.serviceTriggerPolicy,
+  });
+}
+
+function compactPayload(entityType: string, raw: Record<string, unknown>): Record<string, unknown> {
+  if (entityType === 'documentAttachments') {
+    const preview = typeof raw.previewDataUrl === 'string' ? raw.previewDataUrl : undefined;
+    return sanitizeForFirestore({
+      ...raw,
+      previewDataUrl: preview && preview.length <= 160000 ? preview : undefined,
+    });
+  }
+  if (entityType === 'aiChatThreads' && Array.isArray(raw.messages)) {
+    return sanitizeForFirestore({
+      ...raw,
+      messages: (raw.messages as unknown[]).slice(-24),
+    });
+  }
+  return sanitizeForFirestore(raw);
+}
+
+interface ExtractedRecord {
+  bucket: 'journals' | 'approvals' | 'accountsRecords' | 'opsRecords';
+  docId: string;
+  entityType: string;
+  payload: Record<string, unknown>;
+}
+
+/** Decomposes ErpState into individual normalized Firestore records (zero monolithic blobs). */
+export function extractNormalizedRecords(state: ErpState): Map<string, ExtractedRecord> {
+  const map = new Map<string, ExtractedRecord>();
+
+  // 1. Immutable append-only journals
+  for (const jv of state.journals) {
+    const docId = sanitizeId(jv.id);
+    const key = `journals:${docId}`;
+    map.set(key, {
+      bucket: 'journals',
+      docId,
+      entityType: 'journals',
+      payload: sanitizeForFirestore(jv as unknown as Record<string, unknown>),
+    });
+  }
+
+  // 2. Maker-Checker approvals
+  for (const apr of state.approvals) {
+    const docId = sanitizeId(apr.id);
+    const key = `approvals:${docId}`;
+    map.set(key, {
+      bucket: 'approvals',
+      docId,
+      entityType: 'approvals',
+      payload: sanitizeForFirestore(apr as unknown as Record<string, unknown>),
+    });
+  }
+
+  // 3. Role-gated financial sub-ledger records
+  for (const entityType of FINANCIAL_KEYS) {
+    const arr = state[entityType] as unknown as Record<string, unknown>[];
+    if (!Array.isArray(arr)) continue;
+    for (const item of arr) {
+      const recId = getItemPrimaryId(entityType, item);
+      const docId = sanitizeId(`${entityType}__${recId}`);
+      const key = `accountsRecords:${docId}`;
+      map.set(key, {
+        bucket: 'accountsRecords',
+        docId,
+        entityType,
+        payload: compactPayload(entityType, item),
+      });
+    }
+  }
+
+  // 4. Operational per-record documents
+  for (const entityType of OPS_KEYS) {
+    const arr = state[entityType] as unknown as Record<string, unknown>[];
+    if (!Array.isArray(arr)) continue;
+    for (const item of arr) {
+      const recId = getItemPrimaryId(entityType, item);
+      const docId = sanitizeId(`${entityType}__${recId}`);
+      const key = `opsRecords:${docId}`;
+      map.set(key, {
+        bucket: 'opsRecords',
+        docId,
+        entityType,
+        payload: compactPayload(entityType, item),
+      });
+    }
+  }
+
+  // 5. Compact settings/config metadata document
+  map.set('opsRecords:config__main', {
+    bucket: 'opsRecords',
+    docId: 'config__main',
+    entityType: 'config',
+    payload: buildConfigPayload(state),
+  });
+
+  return map;
+}
+
+export function computeRecordHashes(state: ErpState): Record<string, string> {
+  const extracted = extractNormalizedRecords(state);
+  const hashes: Record<string, string> = {};
+  extracted.forEach((rec, key) => {
+    hashes[key] = JSON.stringify(rec.payload);
+  });
+  return hashes;
+}
+
+function upsertByKey<T extends Record<string, unknown>>(
+  list: T[],
+  incoming: T,
+  idField: 'id' | 'vin' | 'partNumber'
+): T[] {
+  const idVal = incoming[idField];
+  const idx = list.findIndex((item) => item[idField] === idVal);
+  if (idx === -1) return [incoming, ...list];
+  const copy = [...list];
+  copy[idx] = incoming;
+  return copy;
+}
+
+export function mergeNormalizedRecordsIntoState(
+  baseState: ErpState,
+  records: {
+    journals?: JournalVoucher[];
+    approvals?: ApprovalRequest[];
+    scoped?: { entityType: string; payload: Record<string, unknown> }[];
+  }
+): ErpState {
+  let next: ErpState = { ...baseState };
+
+  if (records.journals && records.journals.length > 0) {
+    let list = [...next.journals];
+    for (const jv of records.journals) {
+      list = upsertByKey(list as unknown as Record<string, unknown>[], jv as unknown as Record<string, unknown>, 'id') as unknown as JournalVoucher[];
+    }
+    next = { ...next, journals: list };
+  }
+
+  if (records.approvals && records.approvals.length > 0) {
+    let list = [...next.approvals];
+    for (const apr of records.approvals) {
+      list = upsertByKey(list as unknown as Record<string, unknown>[], apr as unknown as Record<string, unknown>, 'id') as unknown as ApprovalRequest[];
+    }
+    next = { ...next, approvals: list };
+  }
+
+  if (records.scoped && records.scoped.length > 0) {
+    const mutable = next as unknown as Record<string, unknown>;
+    for (const entry of records.scoped) {
+      if (entry.entityType === 'config') {
+        Object.assign(mutable, entry.payload);
+        continue;
+      }
+      const currentList = mutable[entry.entityType];
+      if (!Array.isArray(currentList)) continue;
+      const idField =
+        entry.entityType === 'vehicles'
+          ? 'vin'
+          : entry.entityType === 'spareParts'
+          ? 'partNumber'
+          : 'id';
+      mutable[entry.entityType] = upsertByKey(
+        currentList as Record<string, unknown>[],
+        entry.payload,
+        idField
+      );
+    }
+  }
+
+  return next;
+}
+
+export function resolveCloudTenantId(user: User): string {
+  if (user.emailVerified && user.email === BOOTSTRAPPED_ADMIN_EMAIL) {
+    return 'TEN_APEX_RPR';
+  }
+  return `TEN_${user.uid.replace(/[^a-zA-Z0-9_-]/g, '')}`;
+}
+
+export async function bootstrapAndLoadCloudState(
+  user: User,
+  fallbackState: ErpState
+): Promise<{
+  tenantId: string;
+  loadedState: ErpState;
+  revisions: Record<string, number>;
+  hashes: Record<string, string>;
+  memberRole: UserRole;
+  memberRoles: UserRole[];
+}> {
+  const tenantId = resolveCloudTenantId(user);
+  const uid = user.uid;
+  const isBootAdmin = Boolean(user.emailVerified && user.email === BOOTSTRAPPED_ADMIN_EMAIL);
+  const assignedRole: UserRole = isBootAdmin ? 'Dealer Owner' : 'Sales Executive';
+
+  const userPath = `users/${uid}`;
+  try {
+    const userRef = doc(db, 'users', uid);
+    const snap = await getDoc(userRef);
+    if (!snap.exists()) {
+      await setDoc(userRef, {
+        uid,
+        displayName: (user.displayName || 'Dealership User').slice(0, 100),
+        role: assignedRole,
+        roles: [assignedRole],
+        tenantId,
+        department: isBootAdmin ? 'Executive' : 'Showroom',
+        active: true,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    }
+  } catch (err) {
+    handleFirestoreError(err, OperationType.WRITE, userPath);
+  }
+
+  const piiPath = `users/${uid}/private/info`;
+  try {
+    const piiRef = doc(db, 'users', uid, 'private', 'info');
+    const snap = await getDoc(piiRef);
+    if (!snap.exists()) {
+      await setDoc(piiRef, {
+        uid,
+        email: (user.email || 'user@apextvs.in').slice(0, 160),
+        phone: (user.phoneNumber || '').slice(0, 32),
+        updatedAt: serverTimestamp(),
+      });
+    }
+  } catch (err) {
+    handleFirestoreError(err, OperationType.WRITE, piiPath);
+  }
+
+  const tenantPath = `dealerships/${tenantId}`;
+  try {
+    const tenantRef = doc(db, 'dealerships', tenantId);
+    const snap = await getDoc(tenantRef);
+    if (!snap.exists()) {
+      await setDoc(tenantRef, {
+        id: tenantId,
+        dealershipName: fallbackState.dealershipName.slice(0, 120),
+        dealerCode: fallbackState.dealerCode.slice(0, 40),
+        city: fallbackState.branchCity.slice(0, 64),
+        gstin: fallbackState.gstin.slice(0, 20),
+        ownerUid: uid,
+        closedPeriods: fallbackState.closedPeriods.slice(0, 24),
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    }
+  } catch (err) {
+    handleFirestoreError(err, OperationType.WRITE, tenantPath);
+  }
+
+  let effectiveMemberRole: UserRole = 'Dealer Owner';
+  let effectiveMemberRoles: UserRole[] = ['Dealer Owner'];
+  const memberPath = `dealerships/${tenantId}/members/${uid}`;
+  try {
+    const memberRef = doc(db, 'dealerships', tenantId, 'members', uid);
+    const snap = await getDoc(memberRef);
+    if (!snap.exists()) {
+      await setDoc(memberRef, {
+        uid,
+        tenantId,
+        role: 'Dealer Owner',
+        roles: ['Dealer Owner'],
+        status: 'Active',
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    } else {
+      const mData = snap.data();
+      if (typeof mData.role === 'string') {
+        effectiveMemberRole = mData.role as UserRole;
+      }
+      if (Array.isArray(mData.roles) && mData.roles.length > 0) {
+        effectiveMemberRoles = mData.roles as UserRole[];
+      } else {
+        effectiveMemberRoles = [effectiveMemberRole];
+      }
+    }
+  } catch (err) {
+    handleFirestoreError(err, OperationType.WRITE, memberPath);
+  }
+
+  const revisions: Record<string, number> = {};
+  const loadedJournals: JournalVoucher[] = [];
+  const loadedApprovals: ApprovalRequest[] = [];
+  const loadedScoped: { entityType: string; payload: Record<string, unknown> }[] = [];
+
+  try {
+    const [jSnap, aSnap, accSnap, opsSnap] = await Promise.all([
+      getDocs(query(collection(db, 'dealerships', tenantId, 'journals'), where('tenantId', '==', tenantId), limit(150))),
+      getDocs(query(collection(db, 'dealerships', tenantId, 'approvals'), where('tenantId', '==', tenantId), limit(100))),
+      getDocs(query(collection(db, 'dealerships', tenantId, 'accountsRecords'), where('tenantId', '==', tenantId), limit(150))),
+      getDocs(query(collection(db, 'dealerships', tenantId, 'opsRecords'), where('tenantId', '==', tenantId), limit(150))),
+    ]);
+
+    jSnap.forEach((d) => {
+      const data = d.data();
+      if (data?.payload && typeof data.payload === 'object') {
+        loadedJournals.push(data.payload as JournalVoucher);
+        revisions[`journals:${d.id}`] = 1;
+      }
+    });
+    aSnap.forEach((d) => {
+      const data = d.data();
+      if (data?.payload && typeof data.payload === 'object') {
+        loadedApprovals.push(data.payload as ApprovalRequest);
+        revisions[`approvals:${d.id}`] = typeof data.revision === 'number' ? data.revision : 1;
+      }
+    });
+    accSnap.forEach((d) => {
+      const data = d.data();
+      if (typeof data?.entityType === 'string' && data?.payload && typeof data.payload === 'object') {
+        loadedScoped.push({ entityType: data.entityType, payload: data.payload as Record<string, unknown> });
+        revisions[`accountsRecords:${d.id}`] = typeof data.revision === 'number' ? data.revision : 1;
+      }
+    });
+    opsSnap.forEach((d) => {
+      const data = d.data();
+      if (typeof data?.entityType === 'string' && data?.payload && typeof data.payload === 'object') {
+        loadedScoped.push({ entityType: data.entityType, payload: data.payload as Record<string, unknown> });
+        revisions[`opsRecords:${d.id}`] = typeof data.revision === 'number' ? data.revision : 1;
+      }
+    });
+  } catch (err) {
+    handleFirestoreError(err, OperationType.LIST, `dealerships/${tenantId}/opsRecords`);
+  }
+
+  let loadedState = fallbackState;
+  const hasNormalized =
+    loadedJournals.length > 0 || loadedApprovals.length > 0 || loadedScoped.length > 0;
+
+  if (hasNormalized) {
+    loadedState = mergeNormalizedRecordsIntoState(fallbackState, {
+      journals: loadedJournals,
+      approvals: loadedApprovals,
+      scoped: loadedScoped,
+    });
+  } else {
+    // One-time read-only migration fallback from legacy slices if present
+    try {
+      const legacySnap = await getDocs(
+        query(collection(db, 'dealerships', tenantId, 'slices'), where('tenantId', '==', tenantId), limit(10))
+      );
+      if (!legacySnap.empty) {
+        const merged: Record<string, unknown> = { ...(fallbackState as unknown as Record<string, unknown>) };
+        legacySnap.forEach((docSnap) => {
+          const d = docSnap.data();
+          if (d?.data && typeof d.data === 'object') {
+            Object.assign(merged, d.data);
+          }
+        });
+        loadedState = merged as unknown as ErpState;
+      }
+    } catch {
+      // Legacy slices optional
+    }
+  }
+
+  const hashes = computeRecordHashes(loadedState);
+  return {
+    tenantId,
+    loadedState,
+    revisions,
+    hashes,
+    memberRole: effectiveMemberRole,
+    memberRoles: effectiveMemberRoles,
+  };
+}
+
+export async function persistChangedRecords(
+  user: User,
+  tenantId: string,
+  state: ErpState,
+  prevHashes: Record<string, string>,
+  revisions: Record<string, number>
+): Promise<{
+  nextHashes: Record<string, string>;
+  nextRevisions: Record<string, number>;
+  writes: number;
+  conflicts: string[];
+}> {
+  const extracted = extractNormalizedRecords(state);
+  const nextHashes: Record<string, string> = { ...prevHashes };
+  const nextRevisions: Record<string, number> = { ...revisions };
+  const conflicts: string[] = [];
+  let writes = 0;
+
+  // Guard cap per flush to avoid accidental bulk quota spikes
+  const MAX_WRITES_PER_FLUSH = 25;
+
+  for (const [key, rec] of extracted.entries()) {
+    if (writes >= MAX_WRITES_PER_FLUSH) break;
+    const hash = JSON.stringify(rec.payload);
+    if (prevHashes[key] === hash) continue;
+
+    if (rec.bucket === 'journals') {
+      // Append-only immutable journal voucher (create only, never update)
+      const path = `dealerships/${tenantId}/journals/${rec.docId}`;
+      const jRef = doc(db, 'dealerships', tenantId, 'journals', rec.docId);
+      try {
+        const snap = await getDoc(jRef);
+        if (!snap.exists()) {
+          const jv = rec.payload as unknown as JournalVoucher;
+          await setDoc(jRef, {
+            id: rec.docId,
+            tenantId,
+            createdByUid: user.uid,
+            voucherType: String(jv.voucherType || 'Journal Voucher').slice(0, 48),
+            date: String(jv.date || '2026-12-06').slice(0, 20),
+            payload: rec.payload,
+            createdAt: serverTimestamp(),
+          });
+          writes += 1;
+        }
+        nextRevisions[key] = 1;
+        nextHashes[key] = hash;
+      } catch (err) {
+        handleFirestoreError(err, OperationType.CREATE, path);
+      }
+      continue;
+    }
+
+    if (rec.bucket === 'approvals') {
+      const path = `dealerships/${tenantId}/approvals/${rec.docId}`;
+      const aRef = doc(db, 'dealerships', tenantId, 'approvals', rec.docId);
+      const apr = rec.payload as unknown as ApprovalRequest;
+      const expectedRev = nextRevisions[key];
+
+      try {
+        const resultRev = await runTransaction(db, async (tx) => {
+          const snap = await tx.get(aRef);
+          if (!snap.exists()) {
+            tx.set(aRef, {
+              id: rec.docId,
+              tenantId,
+              makerUid: user.uid,
+              status: 'Pending Approval',
+              revision: 1,
+              payload: { ...rec.payload, makerUid: user.uid },
+              createdAt: serverTimestamp(),
+              updatedAt: serverTimestamp(),
+            });
+            return 1;
+          }
+          const existingData = snap.data();
+          const serverRev = typeof existingData.revision === 'number' ? existingData.revision : 1;
+          if (expectedRev !== undefined && serverRev > expectedRev) {
+            throw new Error(`CONFLICT:${rec.docId}`);
+          }
+          const nextRev = serverRev + 1;
+          const isFinal = apr.status === 'Approved' || apr.status === 'Rejected';
+          const updateFields: Record<string, unknown> = {
+            status: apr.status,
+            revision: nextRev,
+            payload: rec.payload,
+            updatedAt: serverTimestamp(),
+          };
+          if (isFinal) {
+            updateFields.checkerUid = user.uid;
+          }
+          tx.update(aRef, updateFields);
+          return nextRev;
+        });
+        nextRevisions[key] = resultRev;
+        nextHashes[key] = hash;
+        writes += 1;
+      } catch (err) {
+        if (err instanceof Error && err.message.startsWith('CONFLICT:')) {
+          conflicts.push(rec.docId);
+        } else {
+          handleFirestoreError(err, expectedRev ? OperationType.UPDATE : OperationType.CREATE, path);
+        }
+      }
+      continue;
+    }
+
+    // Per-record accountsRecords or opsRecords with strict revision == existing + 1 transaction
+    const colName = rec.bucket;
+    const path = `dealerships/${tenantId}/${colName}/${rec.docId}`;
+    const docRef = doc(db, 'dealerships', tenantId, colName, rec.docId);
+    const expectedRev = nextRevisions[key];
+
+    try {
+      const resultRev = await runTransaction(db, async (tx) => {
+        const snap = await tx.get(docRef);
+        if (!snap.exists()) {
+          tx.set(docRef, {
+            id: rec.docId,
+            tenantId,
+            entityType: rec.entityType,
+            ownerUid: user.uid,
+            updatedByUid: user.uid,
+            revision: 1,
+            payload: rec.payload,
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          });
+          return 1;
+        }
+        const existingData = snap.data();
+        const serverRev = typeof existingData.revision === 'number' ? existingData.revision : 1;
+        if (expectedRev !== undefined && serverRev > expectedRev) {
+          throw new Error(`CONFLICT:${rec.docId}`);
+        }
+        const nextRev = serverRev + 1;
+        tx.update(docRef, {
+          payload: rec.payload,
+          revision: nextRev,
+          updatedByUid: user.uid,
+          updatedAt: serverTimestamp(),
+        });
+        return nextRev;
+      });
+      nextRevisions[key] = resultRev;
+      nextHashes[key] = hash;
+      writes += 1;
+    } catch (err) {
+      if (err instanceof Error && err.message.startsWith('CONFLICT:')) {
+        conflicts.push(rec.docId);
+      } else {
+        handleFirestoreError(err, expectedRev ? OperationType.UPDATE : OperationType.CREATE, path);
+      }
+    }
+  }
+
+  return { nextHashes, nextRevisions, writes, conflicts };
+}
+
+export function subscribeToCloudRecords(
+  tenantId: string,
+  onRemoteUpdate: (
+    patch: {
+      journals?: JournalVoucher[];
+      approvals?: ApprovalRequest[];
+      scoped?: { entityType: string; payload: Record<string, unknown> }[];
+    },
+    revisions: Record<string, number>,
+    hashes: Record<string, string>
+  ) => void,
+  onError: (message: string) => void
+): Unsubscribe {
+  const unsubs: Unsubscribe[] = [];
+
+  const handleErr = (path: string) => (err: unknown) => {
+    try {
+      handleFirestoreError(err, OperationType.LIST, path);
+    } catch (wrapped) {
+      onError(wrapped instanceof Error ? wrapped.message : 'Live record sync error');
+    }
+  };
+
+  unsubs.push(
+    onSnapshot(
+      query(collection(db, 'dealerships', tenantId, 'journals'), where('tenantId', '==', tenantId), limit(150)),
+      (snap) => {
+        if (snap.metadata.hasPendingWrites || snap.empty) return;
+        const journals: JournalVoucher[] = [];
+        const revs: Record<string, number> = {};
+        const hashes: Record<string, string> = {};
+        snap.docChanges().forEach((ch) => {
+          if (ch.type === 'added' || ch.type === 'modified') {
+            const d = ch.doc.data();
+            if (d?.payload && typeof d.payload === 'object') {
+              journals.push(d.payload as JournalVoucher);
+              const k = `journals:${ch.doc.id}`;
+              revs[k] = 1;
+              hashes[k] = JSON.stringify(d.payload);
+            }
+          }
+        });
+        if (journals.length > 0) onRemoteUpdate({ journals }, revs, hashes);
+      },
+      handleErr(`dealerships/${tenantId}/journals`)
+    )
+  );
+
+  unsubs.push(
+    onSnapshot(
+      query(collection(db, 'dealerships', tenantId, 'approvals'), where('tenantId', '==', tenantId), limit(100)),
+      (snap) => {
+        if (snap.metadata.hasPendingWrites || snap.empty) return;
+        const approvals: ApprovalRequest[] = [];
+        const revs: Record<string, number> = {};
+        const hashes: Record<string, string> = {};
+        snap.docChanges().forEach((ch) => {
+          if (ch.type === 'added' || ch.type === 'modified') {
+            const d = ch.doc.data();
+            if (d?.payload && typeof d.payload === 'object') {
+              approvals.push(d.payload as ApprovalRequest);
+              const k = `approvals:${ch.doc.id}`;
+              revs[k] = typeof d.revision === 'number' ? d.revision : 1;
+              hashes[k] = JSON.stringify(d.payload);
+            }
+          }
+        });
+        if (approvals.length > 0) onRemoteUpdate({ approvals }, revs, hashes);
+      },
+      handleErr(`dealerships/${tenantId}/approvals`)
+    )
+  );
+
+  for (const colName of ['accountsRecords', 'opsRecords'] as const) {
+    unsubs.push(
+      onSnapshot(
+        query(collection(db, 'dealerships', tenantId, colName), where('tenantId', '==', tenantId), limit(150)),
+        (snap) => {
+          if (snap.metadata.hasPendingWrites || snap.empty) return;
+          const scoped: { entityType: string; payload: Record<string, unknown> }[] = [];
+          const revs: Record<string, number> = {};
+          const hashes: Record<string, string> = {};
+          snap.docChanges().forEach((ch) => {
+            if (ch.type === 'added' || ch.type === 'modified') {
+              const d = ch.doc.data();
+              if (typeof d?.entityType === 'string' && d?.payload && typeof d.payload === 'object') {
+                scoped.push({ entityType: d.entityType, payload: d.payload as Record<string, unknown> });
+                const k = `${colName}:${ch.doc.id}`;
+                revs[k] = typeof d.revision === 'number' ? d.revision : 1;
+                hashes[k] = JSON.stringify(d.payload);
+              }
+            }
+          });
+          if (scoped.length > 0) onRemoteUpdate({ scoped }, revs, hashes);
+        },
+        handleErr(`dealerships/${tenantId}/${colName}`)
+      )
+    );
+  }
+
+  return () => {
+    unsubs.forEach((u) => u());
+  };
+}
+
+export async function appendCloudAuditEvent(
+  user: User,
+  tenantId: string,
+  event: { id: string; actorRole: string; module: string; action: string; outcome: string }
+): Promise<void> {
+  const safeId = event.id.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 128) || `AUD-${Date.now()}`;
+  const path = `dealerships/${tenantId}/auditEvents/${safeId}`;
+  try {
+    await setDoc(doc(db, 'dealerships', tenantId, 'auditEvents', safeId), {
+      id: safeId,
+      tenantId,
+      actorUid: user.uid,
+      actorRole: event.actorRole.slice(0, 40),
+      module: event.module.slice(0, 64),
+      action: event.action.slice(0, 240),
+      outcome: event.outcome.slice(0, 80),
+      createdAt: serverTimestamp(),
+    });
+  } catch (err) {
+    handleFirestoreError(err, OperationType.CREATE, path);
+  }
+}
+
+export async function publishCloudAttendanceEvent(
+  user: User,
+  tenantId: string,
+  alert: AdminAttendanceAlert
+): Promise<void> {
+  const safeId = alert.id.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 128) || `ALT-${Date.now()}`;
+  const path = `dealerships/${tenantId}/attendanceEvents/${safeId}`;
+  try {
+    await setDoc(doc(db, 'dealerships', tenantId, 'attendanceEvents', safeId), {
+      id: safeId,
+      tenantId,
+      actorUid: user.uid,
+      employeeId: alert.employeeId.slice(0, 64),
+      employeeName: alert.employeeName.slice(0, 100),
+      role: alert.role,
+      department: alert.department.slice(0, 64),
+      eventType: alert.eventType,
+      lat: Number(alert.lat),
+      lng: Number(alert.lng),
+      distanceMeters: Math.max(0, Math.min(5000000, Math.round(alert.distanceMeters))),
+      withinGeofence: Boolean(alert.withinGeofence),
+      message: alert.message.slice(0, 280),
+      acknowledged: false,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+  } catch (err) {
+    handleFirestoreError(err, OperationType.CREATE, path);
+  }
+}
+
+export async function acknowledgeCloudAttendanceEvent(
+  tenantId: string,
+  eventId: string,
+  acknowledgedBy: string
+): Promise<void> {
+  const safeId = eventId.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 128);
+  if (!safeId) return;
+  const path = `dealerships/${tenantId}/attendanceEvents/${safeId}`;
+  try {
+    await updateDoc(doc(db, 'dealerships', tenantId, 'attendanceEvents', safeId), {
+      acknowledged: true,
+      acknowledgedBy: acknowledgedBy.slice(0, 100),
+      updatedAt: serverTimestamp(),
+    });
+  } catch {
+    // Document may be a local seed alert not yet present in attendanceEvents
+  }
+}
+
+export function subscribeToAttendanceEvents(
+  tenantId: string,
+  onEvents: (events: AdminAttendanceAlert[], newlyAdded: AdminAttendanceAlert[]) => void,
+  onError: (message: string) => void
+): Unsubscribe {
+  const eventsPath = `dealerships/${tenantId}/attendanceEvents`;
+  const q = query(
+    collection(db, 'dealerships', tenantId, 'attendanceEvents'),
+    where('tenantId', '==', tenantId),
+    limit(25)
+  );
+  let initialized = false;
+  return onSnapshot(
+    q,
+    (snapshot) => {
+      const all: AdminAttendanceAlert[] = [];
+      const added: AdminAttendanceAlert[] = [];
+      const parseDoc = (d: Record<string, unknown>, id: string): AdminAttendanceAlert => {
+        const created = d.createdAt as { toDate?: () => Date } | undefined;
+        const dt = created?.toDate ? created.toDate() : new Date();
+        const yyyy = dt.getFullYear();
+        const mo = String(dt.getMonth() + 1).padStart(2, '0');
+        const dd = String(dt.getDate()).padStart(2, '0');
+        const hh = String(dt.getHours()).padStart(2, '0');
+        const mm = String(dt.getMinutes()).padStart(2, '0');
+        return {
+          id,
+          timestamp: `${yyyy}-${mo}-${dd} ${hh}:${mm}`,
+          isoTime: dt.toISOString(),
+          employeeId: String(d.employeeId || ''),
+          employeeName: String(d.employeeName || 'Staff'),
+          role: (d.role as UserRole) || 'Sales Executive',
+          department: String(d.department || 'Dealership'),
+          eventType: (d.eventType as AdminAttendanceAlert['eventType']) || 'CHECK_IN',
+          lat: Number(d.lat || 0),
+          lng: Number(d.lng || 0),
+          distanceMeters: Number(d.distanceMeters || 0),
+          withinGeofence: Boolean(d.withinGeofence),
+          message: String(d.message || ''),
+          acknowledged: Boolean(d.acknowledged),
+          acknowledgedBy: typeof d.acknowledgedBy === 'string' ? d.acknowledgedBy : undefined,
+        };
+      };
+
+      snapshot.forEach((docSnap) => {
+        all.push(parseDoc(docSnap.data() as Record<string, unknown>, docSnap.id));
+      });
+
+      if (initialized) {
+        snapshot.docChanges().forEach((change) => {
+          if (change.type === 'added' && !change.doc.metadata.hasPendingWrites) {
+            added.push(parseDoc(change.doc.data() as Record<string, unknown>, change.doc.id));
+          }
+        });
+      }
+      initialized = true;
+      all.sort((a, b) => b.isoTime.localeCompare(a.isoTime));
+      onEvents(all, added);
+    },
+    (err) => {
+      try {
+        handleFirestoreError(err, OperationType.LIST, eventsPath);
+      } catch (wrapped) {
+        onError(wrapped instanceof Error ? wrapped.message : 'Attendance stream error');
+      }
+    }
+  );
+}

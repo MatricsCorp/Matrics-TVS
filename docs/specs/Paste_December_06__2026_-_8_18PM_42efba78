@@ -1,0 +1,1257 @@
+ TVS Dealership ERP: Paper and event movements in Sales and Service
+
+To design the ERP correctly, we need to understand not just which documents are generated, but who creates each document, who receives it next, what action happens because of it, and which department or external party becomes responsible.
+
+A dealership transaction usually moves through three connected flows:
+
+1. Physical movement: Customer, vehicle, parts, keys, documents and money move between people and locations.
+2. Document movement: Forms, job cards, invoices, receipts, approvals, vouchers and claims move between departments.
+3. System event movement: Each action updates the ERP, creates a record, changes a status, triggers a notification or creates an accounting entry.
+
+The ERP should track all three, because a document may be created without the physical activity being completed, and a physical activity may happen before its paperwork is finalised.
+
+I will explain Sales and Service separately, from the first customer interaction to final closure.
+
+ Part 1 — Showroom vehicle sales
+
+ 1. Complete sales movement at a glance
+
+ Vehicle sales lifecycle
+
+1. Customer enquiry
+
+   Customer contacts showroom or walks in → lead/enquiry form.
+2. Vehicle demonstration and test drive
+
+   Driving licence verification → test-drive form → vehicle/key movement.
+3. Booking
+
+   Booking form → vehicle/variant selection → booking receipt → customer advance.
+4. Vehicle procurement and allocation
+
+   Manufacturer order → vehicle dispatch → goods receipt → VIN/chassis stock entry.
+5. Finance and documentation
+
+   Loan application → insurance proposal → RTO documentation → approvals.
+6. Pre-delivery inspection
+
+   Vehicle inspection checklist → defect correction if needed → PDI clearance.
+7. Final billing and payment
+
+   Tax invoice → payment receipt/finance disbursement tracking → accounting.
+8. Delivery
+
+   Gate pass → delivery acknowledgement → keys and vehicle handover.
+9. After-sales handover
+
+   Warranty activation/data submission → service reminders → customer follow-up.
+
+ 2. Detailed document and event movement
+
+ Stage 1: Customer enquiry
+
+[AegisCovenant | It's Time to Expect More!](https://images.openai.com/static-rsc-4/WXHgqgLGL4cEYVBTJSHZT5KkBr2u_0dbp4DOogVCMAsHQ0xhCGxzVnBdqlhnIOG8pYA9ZNkBXH3TJIq-IrR2IPadfrF_kCCXCNLTBJ1521poG_UrtfMY86mxxyu-Vb9u6LMqV3Z0rX9nuL_6tAW_rqSAMsQAwM1HglKgNhWDRSY?purpose=inline)
+
+Starts with: Customer visits, calls, sends a message or submits an online enquiry.
+
+Responsible: Receptionist or Sales Executive.
+
+Documents and records created
+
+| Document / record      | Created by      | Purpose                               |
+| ---------------------- | --------------- | ------------------------------------- |
+| Enquiry form / Lead ID | Sales Executive | Register customer interest            |
+| Customer profile       | Sales Executive | Name, mobile, address and preferences |
+| Product enquiry        | Sales Executive | Model, variant and colour             |
+| Follow-up record       | Sales Executive | Next call or visit                    |
+| Quotation              | Sales Executive | Indicative price and offers           |
+
+Movement
+
+1. Customer provides basic details.
+2. Sales Executive creates a lead.
+3. Lead is assigned to a salesperson.
+4. The salesperson records model and variant interest.
+5. A quotation may be generated.
+6. Follow-up is scheduled.
+7. The lead becomes a booking, lost lead or future prospect.
+
+ERP events
+
+- `LEAD_CREATED`
+- `LEAD_ASSIGNED`
+- `QUOTATION_CREATED`
+- `FOLLOWUP_SCHEDULED`
+- `LEAD_CONVERTED` or `LEAD_LOST`
+
+Accounting: No accounting entry is normally required just because an enquiry or quotation is created.
+
+ Stage 2: Test drive
+
+Documents and physical movements
+
+| Document / event                     | Responsible     | Purpose                                 |
+| ------------------------------------ | --------------- | --------------------------------------- |
+| Test-drive request                   | Sales Executive | Record interest                         |
+| Driving licence details/verification | Sales Executive | Verify driver eligibility               |
+| Test-drive consent/undertaking       | Customer        | Record acceptance of conditions         |
+| Test-drive issue record              | Sales Executive | Record vehicle, keys, odometer and time |
+| Test-drive return record             | Sales Executive | Record return, odometer and condition   |
+
+Physical movement
+
+Vehicle and key issued
+
+Customer test drives the vehicle
+
+Vehicle returned and inspected
+
+Odometer, damage, fuel and key return recorded
+
+ERP events
+
+- `TEST_DRIVE_REQUESTED`
+- `TEST_DRIVE_ISSUED`
+- `TEST_DRIVE_RETURNED`
+- `TEST_DRIVE_EXCEPTION_REPORTED`
+
+The system should identify the actual test-drive vehicle by chassis/VIN or internal stock ID, not merely by model.
+
+ Stage 3: Booking and customer advance
+
+This is the first important financial event.
+
+Documents
+
+1. Vehicle booking form.
+2. Customer booking terms and conditions.
+3. Booking receipt.
+4. Payment proof/reference.
+5. Booking confirmation.
+6. Vehicle allocation request, if required.
+
+Movement
+
+- Customer → Sales Executive: booking details and payment.
+- Sales Executive → Sales Manager: booking request.
+- Cashier/accounts → Customer: receipt.
+- Sales department → Stock department: allocation request.
+- Sales Manager → Sales Executive: booking confirmation.
+
+ERP events
+
+- `BOOKING_CREATED`
+- `BOOKING_APPROVED`
+- `ADVANCE_RECEIVED`
+- `VEHICLE_ALLOCATION_REQUESTED`
+- `BOOKING_CANCELLED` if applicable.
+
+Accounting illustration
+
+Customer pays a ₹10,000 booking advance:
+
+| Account          | Debit   | Credit  |
+| ---------------- | ------- | ------- |
+| Cash/Bank        | ₹10,000 | —       |
+| Customer Advance | —       | ₹10,000 |
+
+The booking advance is generally a liability until the sale is completed or the amount is otherwise lawfully adjusted/refunded. It is not automatically vehicle-sale revenue.
+
+ Stage 4: Vehicle procurement and receipt from TVS
+
+[TVS Motor  Service Campaign: TVS Motor Launches Nationwide Year-End Vehicle Maintenance Service Campaign, ETAuto](https://images.openai.com/static-rsc-4/dRZGWl4xRPn43TZYaJCdhTMQK9_DpZ9mMq-4ZO_JEUYMGLbxvR6c1i42oL20nUkvBDz_MGAeuabUeTKyCnEAW6lqSeIVxA8pAX_Z3vbgYikMNjKwLJtgOzG-XpXp21YZRtMnisl9yOa0QvapryEIcHlJu2kKoMmqBzfnYH3skwo?purpose=inline)
+
+Starts with: Dealership determines stock requirements and places an order or receives an allocation.
+
+Responsible: Parts/Stock or Procurement team, authorised manager and Accounts.
+
+Documents
+
+| Document                 | Direction                | Purpose                    |
+| ------------------------ | ------------------------ | -------------------------- |
+| Vehicle purchase order   | Dealership → TVS         | Order vehicles             |
+| Allocation confirmation  | TVS → Dealership         | Confirm vehicle allocation |
+| Dispatch advice          | TVS → Dealership         | Vehicle dispatch details   |
+| Transport document       | Carrier → Dealership     | Movement evidence          |
+| Manufacturer tax invoice | TVS → Dealership         | Purchase and GST record    |
+| Goods receipt note (GRN) | Dealership internal      | Confirm actual receipt     |
+| Damage/shortage report   | Dealership → TVS/carrier | Report discrepancies       |
+| Vehicle stock record     | Dealership internal      | Identify each unit         |
+
+Physical movement
+
+TVS dispatch location → Transporter → Dealership receiving area → Stock yard.
+
+Important ERP rule: The vehicle is not considered physically received merely because an invoice exists. The system must separately record:
+
+- Invoice received.
+- Vehicle physically received.
+- VIN/chassis and engine number verified.
+- Transport damage or discrepancy.
+- GRN completed.
+- Stock availability updated.
+
+ERP events
+
+- `VEHICLE_ORDER_CREATED`
+- `VEHICLE_ALLOCATED`
+- `VEHICLE_DISPATCHED`
+- `VEHICLE_RECEIVED`
+- `VIN_VERIFIED`
+- `GRN_POSTED`
+- `STOCK_AVAILABLE`
+
+A vehicle should have an individual stock identity. A quantity-only stock entry is insufficient.
+
+ Stage 5: Finance, insurance and RTO
+
+These are parallel processes rather than one long sequential chain.
+
+Vehicle booking confirmed
+
+Finance
+
+Loan application and disbursement
+
+Insurance
+
+Policy proposal and issuance
+
+RTO
+
+Registration and statutory documents
+
+These streams can progress independently, with shared vehicle and customer identifiers.
+
+Finance documents
+
+- Loan application.
+- Customer KYC and income documents.
+- Dealer quotation/proforma invoice.
+- Finance sanction letter.
+- Down-payment evidence.
+- Disbursement advice.
+- Bank credit reference.
+
+Insurance documents
+
+- Insurance proposal.
+- Vehicle details.
+- Customer KYC.
+- Premium quotation.
+- Premium payment evidence.
+- Policy document.
+
+RTO documents
+
+- Required registration forms and declarations.
+- Tax/fee payment evidence.
+- Invoice.
+- Insurance details.
+- Chassis/engine information.
+- Registration acknowledgement and number, once available.
+
+ERP events
+
+- `LOAN_APPLICATION_SUBMITTED`
+- `LOAN_SANCTIONED`
+- `LOAN_REJECTED`
+- `FINANCE_DISBURSEMENT_PENDING`
+- `FINANCE_DISBURSED`
+- `INSURANCE_POLICY_ISSUED`
+- `RTO_APPLICATION_SUBMITTED`
+- `REGISTRATION_COMPLETED`
+
+Important: A finance sanction is not the same as a disbursement. A policy proposal is not an issued insurance policy. An RTO application is not completed registration.
+
+The system must preserve these distinctions.
+
+ Stage 6: Pre-delivery inspection (PDI)
+
+[​5 Pengecekan PDI Dari Dealer Sebelum Motor Dikirim Ke Konsumen](https://images.openai.com/static-rsc-4/Alr-od7nD6R8kbu9wltZDk-NxXKuKHkjbOO41D2sbUDCGLp-N5YyxaGAuM2Oqxtd9AoIPDi3PajNcx6KMT7cSNVXrYxCTpONF0yZV1tUzhycILyDvmiEl4UeQGK-gbk7fXofsrtQiE6Rt256Z_hNAPaRz86gWQOKgHGfkfvd-m0?purpose=inline)
+
+Responsible: PDI technician or workshop team; authorised supervisor verifies clearance.
+
+Documents
+
+- PDI checklist.
+- Battery inspection.
+- Tyre pressure and condition.
+- Fluid and oil checks as applicable.
+- Brakes, lights and electrical checks.
+- Tool kit and accessories checklist.
+- Defect report.
+- Correction/rework record.
+- PDI clearance.
+
+Physical movement
+
+Stock yard → PDI bay → Repair/rework bay if defective → Delivery-ready area.
+
+ERP events
+
+- `PDI_STARTED`
+- `PDI_CHECK_COMPLETED`
+- `PDI_DEFECT_RECORDED`
+- `PDI_REWORK_COMPLETED`
+- `PDI_APPROVED`
+
+A vehicle should not be marked ready for delivery while critical PDI defects remain unresolved.
+
+ Stage 7: Final invoice and payment
+
+Documents
+
+- Final vehicle tax invoice.
+- Accessory invoice, if separately applicable.
+- Insurance and RTO supporting documents.
+- Customer advance adjustment record.
+- Payment receipt.
+- Finance disbursement record.
+- Credit/debit notes where appropriate.
+
+Movement
+
+Sales Executive prepares sale details → authorised billing user generates invoice → Accounts verifies payment and tax treatment → Cashier receives money or finance receipt is reconciled → Delivery is released.
+
+Illustrative accounting
+
+Suppose a vehicle is sold for ₹1,00,000 before GST, with illustrative GST of ₹18,000. Actual GST treatment and rate depend on the vehicle classification and applicable tax rules.
+
+At invoicing:
+
+| Account                       | Debit     | Credit    |
+| ----------------------------- | --------- | --------- |
+| Customer / Finance Receivable | ₹1,18,000 | —         |
+| Vehicle Sales                 | —         | ₹1,00,000 |
+| Output GST                    | —         | ₹18,000   |
+
+At cost recognition, suppose the vehicle's inventory cost is ₹85,000:
+
+| Account            | Debit   | Credit  |
+| ------------------ | ------- | ------- |
+| Cost of Goods Sold | ₹85,000 | —       |
+| Vehicle Inventory  | —       | ₹85,000 |
+
+The booking advance is then adjusted against the customer receivable, and finance disbursement/customer balance is reconciled separately.
+
+ Stage 8: Vehicle delivery and gate pass
+
+Documents
+
+1. Final invoice.
+2. Payment confirmation or authorised credit release.
+3. Delivery checklist.
+4. Gate pass.
+5. Customer delivery acknowledgement.
+6. Vehicle handover record.
+7. Key and document handover checklist.
+8. Customer feedback or delivery satisfaction record.
+
+Physical movement
+
+Delivery-ready stock → Customer handover area → Customer takes vehicle out of dealership.
+
+ERP events
+
+- `DELIVERY_APPROVED`
+- `GATE_PASS_CREATED`
+- `VEHICLE_HANDED_OVER`
+- `DELIVERY_ACKNOWLEDGED`
+- `STOCK_SOLD_AND_CLOSED`
+
+Important control: The gate pass should not be treated as the sales invoice. It is a physical release authorisation. It should reference the invoice, VIN, customer, release authority and handover details.
+
+ Stage 9: Post-sale customer and manufacturer updates
+
+Documents/data
+
+- Vehicle delivery data.
+- Customer and vehicle registration information.
+- Warranty activation/registration details, as applicable.
+- Service schedule.
+- Customer feedback.
+- First-service reminder.
+
+ERP events
+
+- `CUSTOMER_VEHICLE_LINKED`
+- `WARRANTY_REGISTRATION_SUBMITTED`
+- `SERVICE_SCHEDULE_CREATED`
+- `CUSTOMER_FOLLOWUP_SCHEDULED`
+
+This is the bridge from the showroom to the service department.
+
+ Part 2 — Service department
+
+Service has a different document movement from vehicle sales. In sales, the main object is an individual vehicle moving from dealership stock to customer ownership. In service, the main object is a job card, which controls the movement of the customer's vehicle, repair instructions, labour, parts, approvals, billing and delivery.
+
+A single vehicle may generate many job cards over several years. Each job card must have its own independent transaction history.
+
+ 1. Complete service movement at a glance
+
+ Workshop service lifecycle
+
+1. Vehicle arrival
+
+   Customer arrives → vehicle reception → appointment/walk-in registration.
+2. Vehicle inspection
+
+   Odometer, fuel, visible condition, accessories and customer complaints recorded.
+3. Job card creation
+
+   Job card number → service type → eligibility → customer acknowledgement.
+4. Diagnosis and estimate
+
+   Technician diagnosis → labour/parts requirement → estimate → customer approval.
+5. Work allocation
+
+   Job assigned to technician → parts requisition → parts issue.
+6. Repair execution
+
+   Labour recorded → parts consumed → additional work requests → quality checks.
+7. Service classification and claims
+
+   Paid service / free service / warranty / goodwill / AMC / insurance.
+8. Billing and payment
+
+   Service invoice → payment receipt / approved claim recovery.
+9. Vehicle delivery
+
+   Quality inspection → customer explanation → payment verification → gate release.
+10. After-service follow-up
+
+    Feedback → complaint tracking → next service reminder.
+
+ 2. Stage-by-stage service document movement
+
+ Stage 1: Vehicle arrival and service reception
+
+[SALIMATH ENGINEERS](https://images.openai.com/static-rsc-4/qXsdss86Fa3_qOtbqczYOonlOW_04XvmY5jeGVPJZtNa2zM2dqvpKdk4liKZztGdASAvZ5ZfX3cEfrcbcRpGomrOug6lwfHMSqyN8uizWvdXVVsWuBTYntSLrRLxoJiymRJ16Xw1eMCL9WFeP3t4vJ5RDUzZ8CXzfeDNQWutGrU?purpose=inline)
+
+Responsible: Receptionist or Service Advisor.
+
+Physical event: Customer brings the vehicle into the dealership.
+
+Documents and records
+
+| Record                      | Created by       | Purpose                           |
+| --------------------------- | ---------------- | --------------------------------- |
+| Appointment record          | Customer/Advisor | Expected arrival                  |
+| Vehicle reception record    | Advisor          | Vehicle received                  |
+| Customer identification     | Advisor          | Identify customer                 |
+| Vehicle identification      | Advisor          | Registration, VIN/chassis, engine |
+| Odometer reading            | Advisor          | Record distance travelled         |
+| Fuel-level record           | Advisor          | Record arrival condition          |
+| Vehicle condition checklist | Advisor          | Existing scratches/damage         |
+| Accessories checklist       | Advisor          | Helmet, mirrors, tools, etc.      |
+| Customer complaint sheet    | Advisor          | What the customer wants repaired  |
+
+The vehicle condition should ideally be photographed at reception. This helps prevent later disputes about scratches, damage or missing accessories.
+
+Physical movement
+
+Customer → Service reception → Vehicle parking/inspection area → Assigned workshop bay.
+
+ERP events
+
+- `SERVICE_APPOINTMENT_CREATED`
+- `VEHICLE_ARRIVED`
+- `VEHICLE_RECEIVED`
+- `ODOMETER_RECORDED`
+- `CONDITION_INSPECTION_COMPLETED`
+
+Control: The vehicle should not enter the repair workflow without a traceable reception record.
+
+ Stage 2: Job card creation
+
+[Moto usata: cosa fare in caso di problemi meccanici | InMoto.it](https://images.openai.com/static-rsc-4/S-82KhGlX5RspcepNwKoZYzRhE-HW2RYNCbWBKJjwH7XglDtZzvVtKBs1nCk6cGNYBrHqnqrlHrlGqrzYG1cXclK6RNacELUXo9p785GKFEAE_JQpxkZccBQbIOSD_KAHDPzHYdYZoYYm41u3FxgsQXgMrAsJBbUoxH_TexXgYw?purpose=inline)
+
+Responsible: Service Advisor.
+
+Main document: Job Card (JC).
+
+The job card is the central document of the entire service department.
+
+Job card should contain:
+
+- Unique job card number.
+- Customer ID and contact details.
+- Vehicle registration number.
+- Chassis/VIN and engine number.
+- Model and variant.
+- Sale date and warranty details.
+- Current odometer.
+- Previous service history.
+- Service category.
+- Customer complaints.
+- Promised delivery date/time.
+- Assigned advisor.
+- Assigned technician or team.
+- Customer acknowledgement.
+
+Service category selection
+
+| Category              | Who pays / recovery source                                |
+| --------------------- | --------------------------------------------------------- |
+| Paid periodic service | Customer                                                  |
+| Free periodic service | Manufacturer scheme, dealership or applicable arrangement |
+| Warranty repair       | Manufacturer under warranty terms                         |
+| Goodwill repair       | Manufacturer/dealership, depending on approval            |
+| AMC                   | Contract recovery                                         |
+| Extended warranty     | Contract provider/insurer, depending on arrangement       |
+| Accident repair       | Customer/insurer                                          |
+| Recall campaign       | Manufacturer campaign arrangement                         |
+| Internal repair       | Dealership expense                                        |
+
+ERP events
+
+- `JOB_CARD_CREATED`
+- `SERVICE_CATEGORY_ASSIGNED`
+- `SERVICE_ELIGIBILITY_CHECKED`
+- `CUSTOMER_ACKNOWLEDGEMENT_RECORDED`
+- `JOB_CARD_OPENED`
+
+Important: The system should check free-service eligibility and warranty status against the vehicle's sale date, previous service history, kilometres and applicable scheme. It should not assume that all TVS models have identical service entitlements.
+
+ Stage 3: Diagnosis and estimate
+
+The vehicle is now inspected and diagnosed.
+
+Documents
+
+1. Technician diagnosis sheet.
+2. Labour operation list.
+3. Parts requirement list.
+4. Repair estimate.
+5. Additional work recommendation.
+6. Customer approval/rejection record.
+
+Movement
+
+Service Advisor → Workshop Supervisor/Technician → Parts Department, if required → Service Advisor → Customer.
+
+Example
+
+Customer complains about unusual engine noise.
+
+- Technician inspects the engine.
+- Technician identifies a possible part replacement.
+- Technician requests the required part.
+- Advisor prepares an estimate.
+- Customer approves or rejects the work.
+- Approved work moves to the repair queue.
+
+ERP events
+
+- `DIAGNOSIS_STARTED`
+- `DIAGNOSIS_RECORDED`
+- `PARTS_REQUESTED`
+- `ESTIMATE_CREATED`
+- `ESTIMATE_SENT_TO_CUSTOMER`
+- `ESTIMATE_APPROVED` or `ESTIMATE_REJECTED`
+
+Control: The technician should not perform customer-chargeable additional work without the required customer approval, except for explicitly configured safety or emergency procedures.
+
+ Stage 4: Job allocation and parts requisition
+
+[Maresa Center | Diners Club Ecuador](https://images.openai.com/static-rsc-4/XpI7JKnh62oKFSHWXGTLW1jQatPCzLdzY3v-GFMjgR02J_mL3hO9-y81LY8PgksapsSNPc4c7fEWHDfGryCLhQ6oesHXy4lWFL-Dsb90K0WTiYCTXcTWG7Q9JSHwAK7DK2_mWkWHJWfUzEzHH64wg0mq6NjWN-58BW5b8phbXS4?purpose=inline)
+
+Responsible: Service Manager, Service Advisor, Parts Manager and Storekeeper.
+
+This is where the job card begins to create inventory movements.
+
+Documents
+
+| Document             | From                       | To               |
+| -------------------- | -------------------------- | ---------------- |
+| Work allocation slip | Service Advisor/Supervisor | Technician       |
+| Parts requisition    | Technician/Advisor         | Parts Department |
+| Parts issue voucher  | Storekeeper                | Job card         |
+| Parts return voucher | Technician                 | Storekeeper      |
+| Shortage report      | Storekeeper                | Parts Manager    |
+
+Physical movement
+
+Spare-parts store → Parts counter → Technician/work bay → Vehicle.
+
+Unused parts move back to the store with a return record.
+
+ERP events
+
+- `TECHNICIAN_ASSIGNED`
+- `WORK_BAY_ASSIGNED`
+- `PARTS_REQUISITION_CREATED`
+- `PARTS_ISSUED`
+- `PARTS_RETURNED`
+- `PARTS_SHORTAGE_REPORTED`
+
+Critical accounting control: A parts issue should reference the job card and the purpose of consumption. For example:
+
+- Paid service.
+- Free service.
+- Warranty repair.
+- Goodwill repair.
+- Internal dealership repair.
+- Accident/insurance repair.
+
+The same part may have different recovery treatment depending on the service category. Do not treat all parts issues as ordinary customer sales.
+
+ Stage 5: Repair execution and labour recording
+
+[2015-2024 Scout Oil Change | Indian Motorcycle](https://images.openai.com/static-rsc-4/20h7U9X7vfVy2ZBpFmQv7iN6Nz1AcT_BxDDWa44L5gUq3vGV9bd41QVTYzRopTmrXFyIn7f4mh7dNCjgfOQ2pPcBmdDJp8jAM7MDy6Qt86kZ7V3Kap1olcYqMmRU0ydKBIoT8TerGlzsIvw2MesmfIMvqIFMhJQQnFzIEwxiRnY?purpose=inline)
+
+Responsible: Technician, with supervisor oversight.
+
+Documents and records
+
+- Technician work sheet.
+- Labour operation completion.
+- Part consumption record.
+- Additional repair request.
+- Technician remarks.
+- Before/after photographs where useful.
+- Work completion report.
+
+Movement
+
+Technician receives work allocation → completes approved work → records labour and parts consumption → submits completion → supervisor checks.
+
+ERP events
+
+- `REPAIR_STARTED`
+- `LABOUR_OPERATION_STARTED`
+- `LABOUR_OPERATION_COMPLETED`
+- `PART_CONSUMPTION_RECORDED`
+- `ADDITIONAL_WORK_REQUESTED`
+- `REPAIR_COMPLETED`
+
+A useful distinction for the ERP:
+
+There are two different kinds of labour records:
+
+1. Actual labour: The work performed and time spent by a technician.
+2. Billable/manufacturer labour operation: The standard operation and value used for customer billing or a manufacturer claim.
+
+They should be linked but not treated as identical. For example, a technician might spend 45 minutes on a task while the manufacturer-approved labour operation carries a different standard time.
+
+This distinction is important for workshop productivity and warranty recovery reports.
+
+ Stage 6: Free service, warranty and other service-specific paperwork
+
+The ordinary repair process now branches according to the job card's service category.
+
+ A. Free periodic service
+
+Documents
+
+- Vehicle service history.
+- Free-service entitlement verification.
+- Free-service job card.
+- Labour operation details.
+- Customer-payable parts/consumables record.
+- Customer invoice, where charges apply.
+- Manufacturer claim or reimbursement submission, where applicable.
+
+Movement
+
+Advisor checks entitlement → Service Manager validates job → Technician performs work → Parts issued → Warranty/free-service executive prepares eligible claim → Manufacturer settlement is reconciled if applicable.
+
+ERP events
+
+- `FREE_SERVICE_ELIGIBILITY_CONFIRMED`
+- `FREE_SERVICE_JOB_APPROVED`
+- `FREE_SERVICE_COMPLETED`
+- `FREE_SERVICE_CLAIM_SUBMITTED`
+- `FREE_SERVICE_CLAIM_SETTLED`
+
+The customer may receive free labour but still pay for certain consumables or parts, depending on the applicable scheme. The ERP must store the actual coverage rules rather than assuming that the entire service is free.
+
+ B. Warranty repair
+
+Documents
+
+- Warranty job card.
+- Warranty eligibility check.
+- Diagnosis report.
+- Defective part details.
+- Part number and serial/batch details where applicable.
+- Photographs/evidence.
+- Labour operation codes.
+- Claim form.
+- Manufacturer acknowledgement.
+- Approval/rejection communication.
+- Defective part retention/return record.
+- Credit note or settlement record.
+
+Movement
+
+Technician diagnoses defect → Warranty Executive validates eligibility → Claim submitted to TVS → TVS reviews → Claim approved/rejected → Parts and labour recovery reconciled by Accounts.
+
+ERP events
+
+- `WARRANTY_CASE_CREATED`
+- `WARRANTY_CLAIM_PREPARED`
+- `WARRANTY_CLAIM_SUBMITTED`
+- `WARRANTY_QUERY_RECEIVED`
+- `WARRANTY_APPROVED`
+- `WARRANTY_REJECTED`
+- `WARRANTY_SETTLEMENT_RECEIVED`
+
+Important: A claim submitted is not a claim approved, and an approved claim is not a claim paid. Track these as separate events.
+
+ C. Accident / insurance repair
+
+Documents
+
+- Accident inspection report.
+- Photographs.
+- Insurance policy details.
+- Claim intimation.
+- Surveyor inspection.
+- Repair estimate.
+- Insurer approval.
+- Customer deductible/excess approval.
+- Parts issue voucher.
+- Repair invoice.
+- Insurer settlement record.
+
+Movement
+
+Customer → Advisor → Insurer/surveyor → Workshop → Parts Department → Accounts → Customer.
+
+ERP events
+
+- `INSURANCE_CASE_CREATED`
+- `SURVEY_REQUESTED`
+- `SURVEY_COMPLETED`
+- `ESTIMATE_SUBMITTED`
+- `INSURER_APPROVED`
+- `REPAIR_COMPLETED`
+- `INSURANCE_CLAIM_SUBMITTED`
+- `INSURANCE_PAYMENT_RECEIVED`
+
+ D. AMC / extended warranty
+
+Documents
+
+- Contract/plan details.
+- Entitlement schedule.
+- Covered service/parts list.
+- Service utilisation record.
+- Contract balance.
+- Expiry/renewal record.
+
+Movement
+
+Contract purchase/activation → Service visit → Entitlement check → Work performed → Contract usage recorded → Remaining entitlement updated.
+
+ERP events
+
+- `CONTRACT_ACTIVATED`
+- `ENTITLEMENT_RESERVED`
+- `SERVICE_ENTITLEMENT_CONSUMED`
+- `CONTRACT_EXPIRY_APPROACHING`
+
+ Stage 7: Quality inspection and service completion
+
+[Mechanic Examining Motorcycle](https://images.openai.com/static-rsc-4/EcctJcARA1YzHZ8NvvtqqDHsPg7aBxUaVyRVBcuTXYTO_7i3xN99z6P8LRrqjn2aLGdPKW0F6h2t6weVK582LzABIIkGqPp2ZJRyXvR54-duRxHhGTvfpU8SkSXU_qldW12ySoIrUGQfqOc52XmDV-PkBB9F5v_c0S2WN3VAdnnLsKmIUS9_GHTAvKoQMYXw?purpose=inline)
+
+Responsible: Workshop Supervisor or Service Manager.
+
+Main document: Final Quality Inspection (FQI) checklist.
+
+The technician completing the repair does not automatically mean the vehicle is ready for delivery.
+
+Documents
+
+- Technician completion report.
+- Final inspection checklist.
+- Road-test report, if applicable.
+- Defect/rework report.
+- Rework completion record.
+- Service completion approval.
+
+Movement
+
+Technician → Workshop Supervisor → Rework bay, if required → Service Advisor.
+
+Inspection points may include:
+
+- Customer complaint resolved.
+- Repair operations completed.
+- Parts properly fitted.
+- Brakes, lights and other safety functions checked.
+- Unusual noises or leaks checked.
+- Tools and removed components cleared.
+- Vehicle cleaned, where included in the service.
+- Road test completed where required.
+
+ERP events
+
+- `TECHNICIAN_WORK_SUBMITTED`
+- `QUALITY_INSPECTION_STARTED`
+- `QUALITY_INSPECTION_PASSED`
+- `QUALITY_INSPECTION_FAILED`
+- `REWORK_ASSIGNED`
+- `REWORK_COMPLETED`
+- `VEHICLE_READY_FOR_BILLING`
+
+Control: A failed inspection should send the job back for correction. It should not simply be marked complete by changing a status.
+
+ Stage 8: Service billing and payment
+
+[Royal Enfield Himalayan BS6 Service: Review - BikeWale](https://images.openai.com/static-rsc-4/wiiDiVM3K1d6483E0bPgICnnol91RK0NVMTkiJba2PcGjv2FlbluzQR2Jdz2JCopkf9LUz_lo59yGJ_zU65uphrAZHrPQgLPbPm4p3e0rup3PnRzAW8Ou1_lkldmY5E6Zn-SlKqfjSDiK5jgEaRqQbtrFH5_q1U_xq_H82ySXDc?purpose=inline)
+
+Responsible: Service Advisor, billing/accounts employee and Cashier.
+
+Documents
+
+1. Final job card.
+2. Labour operation details.
+3. Parts consumption details.
+4. Customer-approved estimate.
+5. Service tax invoice.
+6. Payment receipt.
+7. Warranty/free-service claim record, if applicable.
+8. Credit note, if a correction is authorised.
+
+Movement
+
+Workshop → Service Advisor → Billing → Cashier/Accounts → Vehicle delivery desk.
+
+Billing should be generated from the job card, not manually recreated.
+
+For example, an illustrative paid service might contain:
+
+| Description       | Amount     |
+| ----------------- | ---------- |
+| Labour            | ₹500       |
+| Engine oil        | ₹350       |
+| Filter            | ₹100       |
+| Brake shoe        | ₹250       |
+| Washing           | ₹100       |
+| Taxable value | ₹1,300 |
+
+GST must be calculated according to the applicable classification and tax rules, not by assuming one rate for every service or part.
+
+ERP events
+
+- `JOB_CARD_SUBMITTED_FOR_BILLING`
+- `SERVICE_INVOICE_CREATED`
+- `INVOICE_POSTED`
+- `PAYMENT_RECEIVED`
+- `PAYMENT_CONFIRMED`
+- `OUTSTANDING_CREATED`, if applicable
+
+Accounting illustration
+
+Suppose the final customer invoice is ₹1,534, including illustrative GST of ₹234:
+
+| Account                       | Debit  | Credit |
+| ----------------------------- | ------ | ------ |
+| Cash/Bank/Customer Receivable | ₹1,534 | —      |
+| Service/Parts Revenue         | —      | ₹1,300 |
+| Output GST                    | —      | ₹234   |
+
+The consumption of parts must also be recorded against inventory and the appropriate expense/COGS account. Warranty and free-service recoveries need their own accounting treatment rather than being incorrectly added to customer revenue.
+
+ Stage 9: Customer delivery and vehicle release
+
+Documents
+
+- Final invoice.
+- Payment confirmation.
+- Job card completion record.
+- Delivery acknowledgement.
+- Customer feedback.
+- Gate pass, if used.
+- Keys/accessories handover record.
+
+Physical movement
+
+Workshop completion area → Delivery inspection/parking → Customer handover → Vehicle leaves dealership.
+
+Movement of responsibility
+
+- Technician hands the vehicle to the supervisor.
+- Supervisor clears quality inspection.
+- Service Advisor explains work completed.
+- Cashier/accounts confirms payment status.
+- Customer acknowledges delivery.
+- Authorised employee releases the vehicle.
+
+ERP events
+
+- `DELIVERY_READY`
+- `CUSTOMER_NOTIFIED`
+- `PAYMENT_CLEARED`
+- `SERVICE_DELIVERY_ACKNOWLEDGED`
+- `VEHICLE_RELEASED`
+
+The system should preserve the actual vehicle handover time, customer acknowledgement and employee responsible for release.
+
+ Stage 10: Post-service follow-up
+
+Documents and records
+
+- Customer feedback form.
+- Service satisfaction record.
+- Complaint/escalation record.
+- Next service due date.
+- Reminder communication.
+- Repeat repair record, if reported.
+
+ERP events
+
+- `FEEDBACK_REQUESTED`
+- `FEEDBACK_RECEIVED`
+- `COMPLAINT_CREATED`
+- `COMPLAINT_RESOLVED`
+- `NEXT_SERVICE_REMINDER_SCHEDULED`
+
+This is where the service department's work becomes a future sales and retention opportunity.
+
+ 3. The actual paper/document movement inside the dealership
+
+Now let's look at the physical and digital movement of paperwork between departments. This is important because a dealership may have multiple people handling one transaction.
+
+ A. Showroom document movement
+
+ Sales document routing
+
+Customer
+
+Enquiry, KYC, booking request, payment
+
+Sales Executive
+
+Lead, quotation, booking form, customer documents
+
+Sales Manager
+
+Booking verification, discount approval, allocation request
+
+Stock / Procurement
+
+Vehicle allocation, GRN, VIN verification
+
+Finance / Insurance / RTO
+
+Loan, policy, registration documents
+
+Billing / Accounts / Cashier
+
+Final invoice, payment reconciliation, receipt
+
+Delivery Desk / Security
+
+Delivery acknowledgement, gate pass, vehicle release
+
+Customer
+
+Vehicle and final documents handed over
+
+A useful design rule: a document should have a clear sender, receiver, status and acknowledgement. For example, when the Sales Executive sends a booking to the Sales Manager, the system should show that it is awaiting verification, not silently treat it as approved.
+
+ B. Service document movement
+
+ Service document routing
+
+Customer
+
+Vehicle, complaints and service request
+
+Service Advisor
+
+Reception record, inspection, job card, estimate
+
+Service Manager / Supervisor
+
+Work allocation and approval
+
+Technician
+
+Diagnosis, labour, repair, completion report
+
+Parts Department
+
+Requisition, issue voucher, return voucher
+
+Warranty Executive / Claims
+
+Warranty, free-service or other recovery paperwork
+
+Quality Inspection
+
+Final inspection and work clearance
+
+Billing / Cashier / Accounts
+
+Invoice, payment and recovery reconciliation
+
+Service Advisor / Customer
+
+Explanation, acknowledgement and vehicle handover
+
+Note that warranty/free-service processing can begin before the repair is completed and continue after the customer has collected the vehicle. The claim's lifecycle should therefore be tracked separately from the job card's lifecycle.
+
+ 4. Document register: Every important paper the ERP should support
+
+This is a proposed dealership document register. Some forms may be manufacturer-prescribed, some statutory, some internal and some optional depending on dealership practice.
+
+ Showroom document register
+
+| No. | Document                          | Document category |
+| --- | --------------------------------- | ----------------- |
+| 1   | Customer enquiry form             | Sales             |
+| 2   | Test-drive request/consent        | Sales             |
+| 3   | Test-drive issue/return record    | Vehicle control   |
+| 4   | Quotation/proforma invoice        | Sales             |
+| 5   | Booking form                      | Sales             |
+| 6   | Booking receipt                   | Cash              |
+| 7   | Booking cancellation/refund form  | Sales/accounts    |
+| 8   | Vehicle purchase order            | Procurement       |
+| 9   | Manufacturer allocation advice    | Manufacturer      |
+| 10  | Dispatch advice                   | Manufacturer      |
+| 11  | Transport document                | Logistics         |
+| 12  | Manufacturer purchase tax invoice | Accounts          |
+| 13  | Goods receipt note                | Inventory         |
+| 14  | Vehicle damage/shortage report    | Inventory         |
+| 15  | Vehicle stock/chassis record      | Inventory         |
+| 16  | Loan application                  | Finance           |
+| 17  | Loan sanction/disbursement advice | Finance           |
+| 18  | Insurance proposal/policy         | Insurance         |
+| 19  | RTO forms and fee records         | Registration      |
+| 20  | PDI checklist                     | Workshop          |
+| 21  | PDI defect/rework report          | Workshop          |
+| 22  | Final vehicle tax invoice         | Sales/accounts    |
+| 23  | Payment receipt                   | Cash/accounts     |
+| 24  | Accessory invoice                 | Sales/accounts    |
+| 25  | Delivery acknowledgement          | Delivery          |
+| 26  | Gate pass                         | Security/stock    |
+| 27  | Warranty registration record      | Manufacturer      |
+| 28  | Customer feedback/follow-up       | CRM               |
+
+ Service document register
+
+| No. | Document                               | Document category     |
+| --- | -------------------------------------- | --------------------- |
+| 1   | Appointment record                     | Reception             |
+| 2   | Vehicle reception form                 | Reception             |
+| 3   | Vehicle condition checklist            | Inspection            |
+| 4   | Customer complaint sheet               | Service               |
+| 5   | Job card                               | Service               |
+| 6   | Service eligibility check              | Free service/warranty |
+| 7   | Diagnosis sheet                        | Workshop              |
+| 8   | Labour operation sheet                 | Workshop              |
+| 9   | Repair estimate                        | Service               |
+| 10  | Customer approval/rejection            | Customer              |
+| 11  | Work allocation slip                   | Workshop              |
+| 12  | Parts requisition                      | Inventory             |
+| 13  | Parts issue voucher                    | Inventory             |
+| 14  | Parts return voucher                   | Inventory             |
+| 15  | Additional work approval               | Customer/service      |
+| 16  | Technician completion report           | Workshop              |
+| 17  | Warranty claim form                    | Warranty              |
+| 18  | Free-service claim form                | Warranty/service      |
+| 19  | Defective part retention/return record | Warranty              |
+| 20  | Insurance survey/approval documents    | Insurance             |
+| 21  | Final quality inspection               | Workshop              |
+| 22  | Rework report                          | Workshop              |
+| 23  | Service invoice                        | Accounts              |
+| 24  | Payment receipt                        | Cash                  |
+| 25  | Customer delivery acknowledgement      | Delivery              |
+| 26  | Gate pass, if used                     | Security              |
+| 27  | Customer feedback                      | CRM                   |
+| 28  | Next-service reminder                  | CRM                   |
+
+ 5. The most important ERP concept: A document is not the same as an event
+
+This distinction will affect your database design.
+
+For example, consider a parts issue against a service job.
+
+| Type              | Example                                                               |
+| ----------------- | --------------------------------------------------------------------- |
+| Document          | Parts Issue Voucher PIV-1052                                          |
+| Event             | `PARTS_ISSUED`                                                        |
+| Physical movement | One oil filter moves from store to workshop                           |
+| Inventory effect  | Stock quantity decreases                                              |
+| Accounting effect | Inventory consumption is recognised according to the accounting rules |
+| Responsibility    | Storekeeper issues; authorised recipient acknowledges                 |
+
+The document is evidence. The event is what happened. The inventory and accounting entries are the consequences.
+
+Another example: a customer approves a repair estimate.
+
+| Type              | Example                                            |
+| ----------------- | -------------------------------------------------- |
+| Document          | Approved Estimate EST-1008                         |
+| Event             | `ESTIMATE_APPROVED`                                |
+| Physical movement | None                                               |
+| Financial effect  | No invoice or receipt automatically arises         |
+| Responsibility    | Customer approves; advisor records acknowledgement |
+
+This is why your ERP should not treat every document creation as an accounting transaction.
+
+ 6. Recommended event model
+
+I would create a common event structure for both Sales and Service.
+
+Every event should capture
+
+- Unique event ID
+- Event type
+- Related document ID
+- Related transaction ID — booking, invoice, job card, claim, etc.
+- Source department and destination department
+- Initiating user / operational employee
+- Receiving user / acknowledgement
+- Event timestamp and effective date
+- Previous status and new status
+- Supporting attachments and evidence
+- Approval and rejection references
+- Accounting/inventory impact, if any
+
+ Example: Service job card event history
+
+Job Card JC-1048
+
+Illustrative history
+
+1. 09:05 — Vehicle received
+
+   Service Advisor created reception record.
+2. 09:12 — Job card created
+
+   Customer complaint and odometer recorded.
+3. 09:25 — Estimate approved
+
+   Customer accepted proposed work.
+4. 09:40 — Technician assigned
+
+   Supervisor assigned the job.
+5. 10:00 — Parts issued
+
+   Storekeeper issued approved parts.
+6. 11:30 — Repair completed
+
+   Technician submitted completion.
+7. 11:45 — Quality inspection passed
+
+   Supervisor cleared the vehicle.
+8. 12:00 — Invoice generated
+
+   Billing created the service invoice.
+9. 12:15 — Payment confirmed
+
+   Cashier recorded verified payment.
+10. 12:30 — Vehicle released
+
+    Customer acknowledged handover.
+
+This gives you a complete trace of what happened, who handled it and when.
+
+ 7. Physical paper versus digital documents
+
+Even if you build a fully digital ERP, a dealership may still need printed documents for customers, manufacturer processes, statutory requirements, transport or internal operations.
+
+I recommend three document types:
+
+| Type              | How ERP should handle it                                        |
+| ----------------- | --------------------------------------------------------------- |
+| Digital-native    | Created, approved and stored entirely in ERP                    |
+| Printed from ERP  | ERP generates a controlled PDF/print copy                       |
+| External document | Uploaded or integrated from TVS, insurer, bank, RTO or supplier |
+
+Every document should have:
+
+- Unique document number.
+- Document type and version.
+- Related customer/vehicle/job/booking.
+- Creator and creation time.
+- Current status.
+- Approval information.
+- Attachments and signature/acknowledgement where necessary.
+- Immutable history after posting.
+
+For printed copies, use QR codes or document reference numbers so staff can scan the paper and open the exact digital record.
+
+Do not rely on a paper file as the only record of an important transaction. Scan and attach external documents, and record when the original is physically received or dispatched.
+
+ 8. Important exception movements that should not be forgotten
+
+Normal workflows are easy to model. The difficult part of dealership ERP design is handling exceptions.
+
+| Situation                              | Required document/event                                   |
+| -------------------------------------- | --------------------------------------------------------- |
+| Customer cancels booking               | Cancellation request, refund approval, refund voucher     |
+| Vehicle arrives damaged                | Transport damage report, evidence, supplier/carrier claim |
+| Vehicle sold but finance not disbursed | Finance outstanding and delivery-risk alert               |
+| Vehicle invoice needs correction       | Credit/debit note and approval trail                      |
+| Customer refuses estimate              | Rejection acknowledgement and job disposition             |
+| Additional repair discovered           | Supplementary estimate and customer approval              |
+| Parts unavailable                      | Back-order/parts shortage record                          |
+| Part issued but unused                 | Parts return voucher                                      |
+| Wrong part issued                      | Return, correction and reissue                            |
+| Repair fails quality check             | Rework job and reason                                     |
+| Warranty rejected                      | Rejection reason, appeal and recovery status              |
+| Customer refuses vehicle delivery      | Hold record and escalation                                |
+| Payment discrepancy                    | Cash/UPI/bank reconciliation exception                    |
+| Vehicle released before full payment   | Explicit authorised credit-release record                 |
+| Customer reports repeat fault          | Repeat repair/complaint linkage                           |
+
+These exceptions should not be handled by simply changing the original document's status or deleting the transaction. They should generate new, linked records.
+
+ 9. What this means for your ERP's module design
+
+I would structure the underlying modules like this:
+
+Common foundation
+
+Customer & Vehicle Master
+
+Document Management
+
+Event / Workflow Engine
+
+Identity / Approvals
+
+Sales modules
+
+Lead → Booking → Vehicle Procurement → Stock → Finance/Insurance/RTO → PDI → Invoice → Delivery
+
+Service modules
+
+Reception → Job Card → Estimate → Work Allocation → Parts → Repair → Warranty/Free Service → Quality → Invoice → Delivery
+
+Shared financial and control modules
+
+Inventory Ledger
+
+Accounting Ledger
+
+Payment & Reconciliation
+
+Audit & Reporting
+
+ 10. The key design decision I recommend
+
+Build document routing and event tracking as a shared engine, not separately inside the Sales and Service modules.
+
+For example, the following actions should use the same underlying workflow capability:
+
+- Sales Executive submits booking → Sales Manager receives approval task.
+- Storekeeper receives purchase goods → Parts Manager receives discrepancy alert.
+- Technician submits repair → Supervisor receives inspection task.
+- Warranty Executive submits claim → TVS receives claim.
+- Accountant submits payment → Accounts Manager receives approval task.
+
+The document types differ, but the workflow pattern is the same:
+
+`Created → Submitted → Received → Verified → Approved/Rejected → Posted/Completed → Archived`
+
+Not every document needs every status. A quotation may simply be created and sent; a payment may require verification and approval; a warranty claim may remain pending externally for weeks.
+
+The next development step I would recommend is to turn this into a document-and-event master register with columns for document ID, event ID, creator, receiver, approver, trigger, resulting stock movement, resulting accounting entry, status and supporting evidence. That becomes a concrete blueprint for the database schema, workflow engine and user interfaces.
