@@ -167,21 +167,60 @@ function buildConfigPayload(state: ErpState): Record<string, unknown> {
   });
 }
 
+/** Compact deterministic dual-FNV-1a fingerprint so change-tracking maps never retain full JSON blobs in RAM. */
+function fingerprintPayload(payload: unknown): string {
+  const str = JSON.stringify(payload);
+  let h1 = 0x811c9dc5;
+  let h2 = 0x811c9dc5 ^ 0x9e3779b9;
+  for (let i = 0; i < str.length; i++) {
+    const c = str.charCodeAt(i);
+    h1 ^= c;
+    h1 = Math.imul(h1, 0x01000193);
+    h2 ^= c + (i & 0xff);
+    h2 = Math.imul(h2, 0x01000193);
+  }
+  return `${str.length}:${(h1 >>> 0).toString(36)}:${(h2 >>> 0).toString(36)}`;
+}
+
+const MAX_FIRESTORE_PREVIEW_CHARS = 48_000;
+const MAX_FIRESTORE_DOC_CHARS = 250_000;
+
 function compactPayload(entityType: string, raw: Record<string, unknown>): Record<string, unknown> {
+  let cleaned: Record<string, unknown>;
   if (entityType === 'documentAttachments') {
     const preview = typeof raw.previewDataUrl === 'string' ? raw.previewDataUrl : undefined;
-    return sanitizeForFirestore({
+    cleaned = sanitizeForFirestore({
       ...raw,
-      previewDataUrl: preview && preview.length <= 160000 ? preview : undefined,
+      previewDataUrl:
+        preview &&
+        preview.length <= MAX_FIRESTORE_PREVIEW_CHARS &&
+        /^data:image\/(png|jpeg|webp);base64,/i.test(preview)
+          ? preview
+          : undefined,
     });
-  }
-  if (entityType === 'aiChatThreads' && Array.isArray(raw.messages)) {
-    return sanitizeForFirestore({
+  } else if (entityType === 'aiChatThreads' && Array.isArray(raw.messages)) {
+    cleaned = sanitizeForFirestore({
       ...raw,
-      messages: (raw.messages as unknown[]).slice(-24),
+      messages: (raw.messages as unknown[]).slice(-20),
     });
+  } else {
+    cleaned = sanitizeForFirestore(raw);
   }
-  return sanitizeForFirestore(raw);
+  // Safety guard so no single normalized document can ever approach Firestore's 1 MiB limit
+  if (JSON.stringify(cleaned).length > MAX_FIRESTORE_DOC_CHARS) {
+    const trimmed: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(cleaned)) {
+      if (typeof v === 'string' && v.length > 4_000) {
+        trimmed[k] = v.slice(0, 4_000);
+      } else if (Array.isArray(v) && v.length > 100) {
+        trimmed[k] = v.slice(0, 100);
+      } else {
+        trimmed[k] = v;
+      }
+    }
+    return trimmed;
+  }
+  return cleaned;
 }
 
 interface ExtractedRecord {
@@ -268,7 +307,7 @@ export function computeRecordHashes(state: ErpState): Record<string, string> {
   const extracted = extractNormalizedRecords(state);
   const hashes: Record<string, string> = {};
   extracted.forEach((rec, key) => {
-    hashes[key] = JSON.stringify(rec.payload);
+    hashes[key] = fingerprintPayload(rec.payload);
   });
   return hashes;
 }
@@ -560,7 +599,7 @@ export async function persistChangedRecords(
 
   for (const [key, rec] of extracted.entries()) {
     if (writes >= MAX_WRITES_PER_FLUSH) break;
-    const hash = JSON.stringify(rec.payload);
+    const hash = fingerprintPayload(rec.payload);
     if (prevHashes[key] === hash) continue;
 
     if (rec.bucket === 'journals') {
@@ -734,7 +773,7 @@ export function subscribeToCloudRecords(
               journals.push(d.payload as JournalVoucher);
               const k = `journals:${ch.doc.id}`;
               revs[k] = 1;
-              hashes[k] = JSON.stringify(d.payload);
+              hashes[k] = fingerprintPayload(d.payload);
             }
           }
         });
@@ -759,7 +798,7 @@ export function subscribeToCloudRecords(
               approvals.push(d.payload as ApprovalRequest);
               const k = `approvals:${ch.doc.id}`;
               revs[k] = typeof d.revision === 'number' ? d.revision : 1;
-              hashes[k] = JSON.stringify(d.payload);
+              hashes[k] = fingerprintPayload(d.payload);
             }
           }
         });
@@ -785,7 +824,7 @@ export function subscribeToCloudRecords(
                 scoped.push({ entityType: d.entityType, payload: d.payload as Record<string, unknown> });
                 const k = `${colName}:${ch.doc.id}`;
                 revs[k] = typeof d.revision === 'number' ? d.revision : 1;
-                hashes[k] = JSON.stringify(d.payload);
+                hashes[k] = fingerprintPayload(d.payload);
               }
             }
           });

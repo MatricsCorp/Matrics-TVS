@@ -11,6 +11,8 @@ interface EvidenceAttachmentBarProps {
   title?: string;
 }
 
+const SAFE_RASTER_DATA_URL = /^data:image\/(png|jpeg|webp);base64,[a-zA-Z0-9+/=]+$/i;
+
 export function EvidenceAttachmentBar({
   store,
   refDocId,
@@ -20,6 +22,7 @@ export function EvidenceAttachmentBar({
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [notes, setNotes] = useState('');
   const [uploading, setUploading] = useState(false);
+  const [uploadError, setUploadError] = useState<string | null>(null);
 
   const items = store.state.documentAttachments.filter((a) => a.refDocId === refDocId);
 
@@ -27,22 +30,31 @@ export function EvidenceAttachmentBar({
     const file = e.target.files?.[0];
     if (!file) return;
     setUploading(true);
+    setUploadError(null);
     try {
-      const processed = await compressImageFile(file, 1280, 0.72);
+      const processed = await compressImageFile(file, 960, 0.68);
       const originalKb = Math.max(1, Math.round(file.size / 1024));
       const compressionNote = processed.compressed
         ? `${notes ? `${notes} · ` : ''}Compressed ${originalKb} KB → ${processed.sizeKb} KB`
         : notes;
+      const safePreview =
+        processed.dataUrl &&
+        processed.dataUrl.length <= 64_000 &&
+        SAFE_RASTER_DATA_URL.test(processed.dataUrl)
+          ? processed.dataUrl
+          : undefined;
       store.addDocumentAttachment({
         refDocId,
         category,
-        fileName: file.name,
+        fileName: file.name.slice(0, 120),
         mimeType: processed.mimeType,
         sizeKb: processed.sizeKb,
-        previewDataUrl: processed.dataUrl.length <= 240_000 ? processed.dataUrl : undefined,
-        notes: compressionNote,
+        previewDataUrl: safePreview,
+        notes: compressionNote.slice(0, 200),
       });
       setNotes('');
+    } catch (err) {
+      setUploadError(err instanceof Error ? err.message : 'Unable to attach file.');
     } finally {
       setUploading(false);
       if (fileInputRef.current) fileInputRef.current.value = '';
@@ -70,7 +82,7 @@ export function EvidenceAttachmentBar({
             <input
               ref={fileInputRef}
               type="file"
-              accept="image/*,.pdf"
+              accept="image/png,image/jpeg,image/webp,.pdf"
               onChange={handleFileChange}
               className="hidden"
             />
@@ -87,6 +99,12 @@ export function EvidenceAttachmentBar({
         )}
       </div>
 
+      {uploadError && (
+        <div className="text-xs text-red-700 bg-red-50 border border-red-200 rounded-md px-3 py-1.5">
+          {uploadError}
+        </div>
+      )}
+
       {items.length === 0 ? (
         <div className="text-xs text-slate-500">
           No photos or scanned proofs attached to <span className="font-mono">{refDocId}</span> yet.
@@ -98,7 +116,7 @@ export function EvidenceAttachmentBar({
               key={att.id}
               className="border border-slate-200 rounded-md p-2.5 bg-slate-50/60 flex items-start gap-2.5"
             >
-              {att.previewDataUrl ? (
+              {att.previewDataUrl && SAFE_RASTER_DATA_URL.test(att.previewDataUrl) ? (
                 <img
                   src={att.previewDataUrl}
                   alt={att.fileName}

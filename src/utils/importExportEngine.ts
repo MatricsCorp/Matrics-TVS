@@ -12,8 +12,12 @@ import { getTodayIsoDate } from './erpHelpers';
 /**
  * RFC-4180 compliant CSV / TSV parser supporting quoted fields and escaped double quotes.
  */
+const MAX_CSV_CHARS = 2_000_000;
+const MAX_CSV_ROWS = 5_000;
+
 export function parseCsvRows(rawText: string): { headers: string[]; rows: Record<string, string>[] } {
-  const text = rawText.replace(/^\uFEFF/, '').trim();
+  const boundedText = rawText.length > MAX_CSV_CHARS ? rawText.slice(0, MAX_CSV_CHARS) : rawText;
+  const text = boundedText.replace(/^\uFEFF/, '').trim();
   if (!text) return { headers: [], rows: [] };
 
   const firstLine = text.split(/\r?\n/)[0] || '';
@@ -65,7 +69,7 @@ export function parseCsvRows(rawText: string): { headers: string[]; rows: Record
   }
 
   const headers = matrix[0].map((h) => h.trim());
-  const rows = matrix.slice(1).map((cols) => {
+  const rows = matrix.slice(1, MAX_CSV_ROWS + 1).map((cols) => {
     const obj: Record<string, string> = {};
     headers.forEach((h, idx) => {
       obj[h] = (cols[idx] || '').trim();
@@ -688,22 +692,26 @@ ${voucherBlocks}
 // ============================================================================
 // 6. CLIENT-SIDE PHOTO COMPRESSION FOR WORKSHOP & KYC EVIDENCE
 // ============================================================================
+const ALLOWED_RASTER_MIME_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
+const MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024;
+
 export async function compressImageFile(
   file: File,
   maxDimension = 1280,
   jpegQuality = 0.72
 ): Promise<{ dataUrl: string; sizeKb: number; mimeType: string; compressed: boolean }> {
-  if (!file.type.startsWith('image/')) {
-    const dataUrl = await new Promise<string>((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onload = () => resolve(String(reader.result || ''));
-      reader.onerror = () => reject(new Error('Failed to read file'));
-      reader.readAsDataURL(file);
-    });
+  if (file.size > MAX_ATTACHMENT_BYTES) {
+    throw new Error('File exceeds the 10 MB upload limit.');
+  }
+  const normalizedType = (file.type || '').toLowerCase();
+  if (!ALLOWED_RASTER_MIME_TYPES.has(normalizedType)) {
+    if (normalizedType !== 'application/pdf') {
+      throw new Error('Only PNG, JPEG, WebP images and PDF documents are supported.');
+    }
     return {
-      dataUrl,
+      dataUrl: '',
       sizeKb: Math.max(1, Math.round(file.size / 1024)),
-      mimeType: file.type || 'application/octet-stream',
+      mimeType: 'application/pdf',
       compressed: false,
     };
   }

@@ -441,13 +441,32 @@ export function useErpStore() {
     }
   };
 
-  // Persist locally
+  // Persist locally (debounced & compacted to protect main-thread responsiveness and 5 MB quota)
   useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-    } catch {
-      // Ignore quota errors
-    }
+    const timer = window.setTimeout(() => {
+      try {
+        const compactState: ErpState = {
+          ...state,
+          documentAttachments: state.documentAttachments.slice(0, 120).map((att) => ({
+            ...att,
+            previewDataUrl:
+              att.previewDataUrl && att.previewDataUrl.length <= 48_000
+                ? att.previewDataUrl
+                : undefined,
+          })),
+          aiChatThreads: state.aiChatThreads.slice(0, 12).map((t) => ({
+            ...t,
+            messages: t.messages.slice(-20),
+          })),
+          workflowMovements: state.workflowMovements.slice(0, 300),
+          adminAttendanceAlerts: state.adminAttendanceAlerts.slice(0, 100),
+        };
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(compactState));
+      } catch {
+        // Ignore storage quota errors gracefully
+      }
+    }, 450);
+    return () => window.clearTimeout(timer);
   }, [state]);
 
   // Automated CRM Service-Due Trigger: watches delivered vehicles & policy thresholds

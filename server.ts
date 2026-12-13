@@ -1,5 +1,6 @@
 import 'dotenv/config';
 import crypto from 'crypto';
+import http from 'http';
 import express, { type Request, type Response } from 'express';
 import path from 'path';
 import { fileURLToPath } from 'url';
@@ -8,7 +9,21 @@ import { GoogleGenAI, type Content, type GenerateContentResponse } from '@google
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-const PORT = Number(process.env.PORT) || 3000;
+function resolveServerPort(): number {
+  const flagIdx = process.argv.findIndex((arg) => arg === '--port' || arg === '-p');
+  if (flagIdx !== -1 && process.argv[flagIdx + 1]) {
+    const parsed = Number(process.argv[flagIdx + 1]);
+    if (Number.isFinite(parsed) && parsed > 0) return parsed;
+  }
+  const inlineFlag = process.argv.find((arg) => arg.startsWith('--port='));
+  if (inlineFlag) {
+    const parsed = Number(inlineFlag.split('=')[1]);
+    if (Number.isFinite(parsed) && parsed > 0) return parsed;
+  }
+  return Number(process.env.PORT) || 3000;
+}
+
+const PORT = resolveServerPort();
 const IS_PROD = process.env.NODE_ENV === 'production';
 
 type AllowedModel = 'gemini-4-hydrogen' | 'gemini-3.1-flash-lite';
@@ -51,13 +66,25 @@ interface ChatHistoryTurn {
   text: string;
 }
 
-// Simple sliding-window rate limiter per IP (40 requests / 60s)
+// Bounded sliding-window rate limiter per IP (40 requests / 60s)
 const rateBuckets = new Map<string, number[]>();
 const RATE_WINDOW_MS = 60_000;
 const RATE_MAX_REQUESTS = 40;
+const RATE_MAX_BUCKETS = 5_000;
 
 function checkRateLimit(key: string): boolean {
   const now = Date.now();
+  if (rateBuckets.size > RATE_MAX_BUCKETS) {
+    for (const [k, stamps] of rateBuckets.entries()) {
+      const fresh = stamps.filter((t) => now - t < RATE_WINDOW_MS);
+      if (fresh.length === 0) rateBuckets.delete(k);
+      else rateBuckets.set(k, fresh);
+    }
+    if (rateBuckets.size > RATE_MAX_BUCKETS) {
+      const firstKey = rateBuckets.keys().next().value;
+      if (firstKey !== undefined) rateBuckets.delete(firstKey);
+    }
+  }
   const timestamps = (rateBuckets.get(key) || []).filter((t) => now - t < RATE_WINDOW_MS);
   if (timestamps.length >= RATE_MAX_REQUESTS) {
     rateBuckets.set(key, timestamps);
@@ -66,6 +93,58 @@ function checkRateLimit(key: string): boolean {
   timestamps.push(now);
   rateBuckets.set(key, timestamps);
   return true;
+}
+
+function isSafePublicHttpsUrl(rawUrl: string): boolean {
+  try {
+    const parsed = new URL(rawUrl.trim());
+    if (parsed.protocol !== 'https:') return false;
+    const host = parsed.hostname.toLowerCase();
+    if (!host || host === 'localhost' || host.endsWith('.local') || host.endsWith('.internal')) {
+      return false;
+    }
+    // Block IPv4 loopback, private, link-local, and cloud metadata ranges
+    const ipv4 = host.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
+    if (ipv4) {
+      const [a, b] = [Number(ipv4[1]), Number(ipv4[2])];
+      if (
+        a === 0 ||
+        a === 10 ||
+        a === 127 ||
+        (a === 169 && b === 254) ||
+        (a === 172 && b >= 16 && b <= 31) ||
+        (a === 192 && b === 168)
+      ) {
+        return false;
+      }
+    }
+    // Block IPv6 loopback / link-local / unique-local literals
+    if (host.startsWith('[') || host.includes(':')) {
+      const bare = host.replace(/^\[|\]$/g, '');
+      if (bare === '::1' || bare === '::' || /^fe[89ab]/i.test(bare) || /^f[cd]/i.test(bare)) {
+        return false;
+      }
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function isTrustedSameOrigin(req: Request): boolean {
+  const origin = req.headers.origin;
+  if (!origin) return true; // Same-origin navigations or direct health probes without Origin header
+  try {
+    const originHost = new URL(origin).host.toLowerCase();
+    const forwardedHost = String(req.headers['x-forwarded-host'] || '').split(',')[0].trim().toLowerCase();
+    const directHost = String(req.headers.host || '').trim().toLowerCase();
+    return Boolean(
+      (forwardedHost && originHost === forwardedHost) ||
+        (directHost && originHost === directHost)
+    );
+  } catch {
+    return false;
+  }
 }
 
 function getGeminiClient(): GoogleGenAI {
@@ -124,7 +203,14 @@ type RawBodyRequest = Request & { rawBody?: Buffer };
 
 async function startServer() {
   const app = express();
+  app.disable('x-powered-by');
   app.set('trust proxy', 1);
+  app.use((_req, res, next) => {
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+    res.setHeader('Permissions-Policy', 'camera=(), microphone=()');
+    next();
+  });
   app.use(
     express.json({
       limit: '128kb',
@@ -154,6 +240,10 @@ async function startServer() {
 
   // Production-ready customer notification dispatch adapter (WhatsApp BSP / DLT SMS / Email)
   app.post('/api/integrations/dispatch', async (req: Request, res: Response) => {
+    if (!isTrustedSameOrigin(req)) {
+      res.status(403).json({ error: 'Cross-origin requests are not allowed on this endpoint.' });
+      return;
+    }
     const clientIp = req.ip || 'unknown';
     if (!checkRateLimit(`dispatch:${clientIp}`)) {
       res.status(429).json({ error: 'Rate limit reached for messaging dispatch.' });
@@ -210,9 +300,9 @@ async function startServer() {
           ? process.env.DLT_SMS_API_URL
           : process.env.EMAIL_API_URL;
 
-    if (!webhookUrl || !/^https:\/\//i.test(webhookUrl)) {
+    if (!webhookUrl || !isSafePublicHttpsUrl(webhookUrl)) {
       res.status(501).json({
-        error: `Configured ${channel.toUpperCase()} API endpoint URL is missing or non-HTTPS.`,
+        error: `Configured ${channel.toUpperCase()} API endpoint URL is missing, non-HTTPS, or points to a restricted address.`,
       });
       return;
     }
@@ -220,6 +310,8 @@ async function startServer() {
     try {
       const upstream = await fetch(webhookUrl, {
         method: 'POST',
+        redirect: 'error',
+        signal: AbortSignal.timeout(10_000),
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           channel,
@@ -239,6 +331,10 @@ async function startServer() {
 
   // Dynamic UPI QR deep-link generator (NPCI specification)
   app.post('/api/integrations/upi-qr', (req: Request, res: Response) => {
+    if (!isTrustedSameOrigin(req)) {
+      res.status(403).json({ error: 'Cross-origin requests are not allowed on this endpoint.' });
+      return;
+    }
     const body = req.body as {
       amount?: unknown;
       referenceId?: unknown;
@@ -315,6 +411,10 @@ async function startServer() {
 
   // B2B-Only NIC e-Invoice JSON builder (explicitly rejects B2C retail bills)
   app.post('/api/integrations/einvoice-prepare', (req: Request, res: Response) => {
+    if (!isTrustedSameOrigin(req)) {
+      res.status(403).json({ error: 'Cross-origin requests are not allowed on this endpoint.' });
+      return;
+    }
     const body = req.body as {
       invoiceNo?: unknown;
       invoiceDate?: unknown;
@@ -405,6 +505,10 @@ async function startServer() {
   });
 
   app.post('/api/chat', async (req: Request, res: Response) => {
+    if (!isTrustedSameOrigin(req)) {
+      res.status(403).json({ error: 'Cross-origin requests are not allowed on this endpoint.' });
+      return;
+    }
     const clientIp = req.ip || 'unknown';
     if (!checkRateLimit(clientIp)) {
       res.status(429).json({
@@ -518,13 +622,43 @@ async function startServer() {
     }
   });
 
+  const httpServer = http.createServer(app);
+
   if (!IS_PROD) {
-    const { createServer: createViteServer } = await import('vite');
-    const vite = await createViteServer({
-      server: { middlewareMode: true },
-      appType: 'spa',
+    const hmrDisabled = process.env.DISABLE_HMR === 'true';
+    let viteMiddleware: express.RequestHandler | null = null;
+    const viteReady = import('vite')
+      .then(({ createServer: createViteServer }) =>
+        createViteServer({
+          server: {
+            middlewareMode: true,
+            hmr: !hmrDisabled,
+            ws: hmrDisabled ? false : { server: httpServer },
+          },
+          appType: 'spa',
+        })
+      )
+      .then((vite) => {
+        viteMiddleware = vite.middlewares;
+        return vite;
+      });
+
+    viteReady.catch((err) => {
+      console.error('Failed to initialize Vite dev middleware:', err);
     });
-    app.use(vite.middlewares);
+
+    app.use(async (req, res, next) => {
+      if (viteMiddleware) {
+        viteMiddleware(req, res, next);
+        return;
+      }
+      try {
+        const vite = await viteReady;
+        vite.middlewares(req, res, next);
+      } catch (err) {
+        next(err);
+      }
+    });
   } else {
     const distDir = path.resolve(__dirname, 'dist');
     app.use(express.static(distDir));
@@ -533,7 +667,7 @@ async function startServer() {
     });
   }
 
-  app.listen(PORT, '0.0.0.0', () => {
+  httpServer.listen(PORT, '0.0.0.0', () => {
     console.log(`Apex TVS Motors 3S ERP server running on http://0.0.0.0:${PORT}`);
   });
 }

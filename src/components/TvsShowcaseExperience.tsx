@@ -1,8 +1,9 @@
-import { useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { motion, useScroll, useSpring, useTransform } from 'motion/react';
 import {
   ArrowRight,
   BatteryCharging,
+  Box,
   CalendarCheck,
   CheckCircle2,
   Clock,
@@ -23,6 +24,10 @@ import { TVS_MODELS_CATALOG } from '../data/seedData';
 import { ErpStore } from '../store/erpStore';
 import { NavSection } from '../types/erp';
 import { formatINR } from '../utils/format';
+
+const TvsBike3DStudio = lazy(() =>
+  import('./TvsBike3DStudio').then((m) => ({ default: m.TvsBike3DStudio }))
+);
 
 interface TvsShowcaseExperienceProps {
   store: ErpStore;
@@ -130,8 +135,8 @@ const DEALERSHIP_HOTSPOTS: DealershipHotspot[] = [
   {
     id: 'apache-bay',
     label: '01',
-    xPct: '24%',
-    yPct: '56%',
+    xPct: '21%',
+    yPct: '53%',
     title: 'Apache Racing & Test-Ride Paddock',
     metric: 'Instant VIN Allocation',
     detail: 'Dedicated test-ride fleet for Apache RTR 160 4V, Raider 125, and NTorq RaceXP with digital KYC gate pass.',
@@ -140,8 +145,8 @@ const DEALERSHIP_HOTSPOTS: DealershipHotspot[] = [
   {
     id: 'solar-canopy',
     label: '02',
-    xPct: '66%',
-    yPct: '24%',
+    xPct: '62%',
+    yPct: '25%',
     title: 'Solar-Powered 3S Flagship Showroom',
     metric: 'Zero-Emission Showroom',
     detail: 'Rooftop solar micro-grid powers our customer lounge, digital Vahan desk, and EV charging bays.',
@@ -150,7 +155,7 @@ const DEALERSHIP_HOTSPOTS: DealershipHotspot[] = [
   {
     id: 'ev-charger',
     label: '03',
-    xPct: '69%',
+    xPct: '63%',
     yPct: '72%',
     title: 'TVS iQube EV Fast-Charge Dock',
     metric: '1.5 kW Rapid Top-Up',
@@ -160,8 +165,8 @@ const DEALERSHIP_HOTSPOTS: DealershipHotspot[] = [
   {
     id: 'service-bay',
     label: '04',
-    xPct: '82%',
-    yPct: '52%',
+    xPct: '78%',
+    yPct: '49%',
     title: 'Authorized 3S Express Workshop',
     metric: '60-Min Express Service',
     detail: 'Factory-certified TVS technicians, genuine barcode-tracked spares, and automated free-service warranty claims.',
@@ -343,9 +348,29 @@ export function TvsShowcaseExperience({ store, onEnterErp }: TvsShowcaseExperien
   // Interactive UI states
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [selectedCategory, setSelectedCategory] = useState<VehicleCategory>('All');
+  const [selected3DModel, setSelected3DModel] = useState<string>(TVS_MODELS_CATALOG[1].model);
+  const [bikeThumbnails, setBikeThumbnails] = useState<Record<string, string>>({});
   const [activeHotspotId, setActiveHotspotId] = useState<string>(DEALERSHIP_HOTSPOTS[0].id);
   const [clusterMode, setClusterMode] = useState<'race' | 'ev'>('race');
   const [heroImgFailed, setHeroImgFailed] = useState(false);
+
+  // Capture crisp single-context 3D PBR renders for all lineup cards (code-split async)
+  useEffect(() => {
+    let active = true;
+    import('../three/tvsThumbnailRenderer')
+      .then(({ getTvsBike3DThumbnails }) =>
+        getTvsBike3DThumbnails(TVS_MODELS_CATALOG.map((m) => m.model))
+      )
+      .then((thumbs) => {
+        if (active) setBikeThumbnails(thumbs);
+      })
+      .catch(() => {
+        // Fallback vector artwork remains displayed cleanly
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   // Interactive EMI Calculator state
   const [emiModelName, setEmiModelName] = useState<string>(TVS_MODELS_CATALOG[1].model);
@@ -467,6 +492,11 @@ export function TvsShowcaseExperience({ store, onEnterErp }: TvsShowcaseExperien
   const handleEstimateModelEmi = (modelName: string) => {
     setEmiModelName(modelName);
     scrollToSection('finance-emi');
+  };
+
+  const handleInspectModelIn3D = (modelName: string) => {
+    setSelected3DModel(modelName);
+    scrollToSection('studio-3d');
   };
 
   const handleSubmitTestRide = (e: React.FormEvent) => {
@@ -662,9 +692,8 @@ export function TvsShowcaseExperience({ store, onEnterErp }: TvsShowcaseExperien
               transition={{ duration: 0.45, ease: HERO_EASE }}
               className="lg:col-span-5 space-y-6"
             >
-              <div className="flex items-center gap-2.5 text-xs font-semibold text-slate-600">
-                <span className="h-2 w-2 rounded-full bg-[#d91b38]" aria-hidden="true" />
-                <span>Authorized TVS 3S Partner</span>
+              <div className="flex items-center gap-2 text-xs font-semibold text-slate-600">
+                <span className="text-[#d91b38]">Authorized TVS 3S Partner</span>
                 <span aria-hidden="true">·</span>
                 <span>2027 Lineup</span>
                 <span aria-hidden="true">·</span>
@@ -723,15 +752,15 @@ export function TvsShowcaseExperience({ store, onEnterErp }: TvsShowcaseExperien
               transition={{ duration: 0.55, ease: HERO_EASE }}
               className="lg:col-span-7"
             >
-              <div className="relative rounded-2xl bg-white/75 border border-slate-200/80 p-3 sm:p-4">
-                <div className="relative overflow-hidden rounded-xl bg-[#f5f8fd]">
+              <div className="relative rounded-2xl bg-white/80 border border-slate-200/80 p-3 sm:p-4">
+                <div className="relative overflow-hidden rounded-xl bg-[#f7fafe]">
                   {!heroImgFailed ? (
                     <img
-                      src="/assets/aistudio/1797190728803_633ec9a7.png"
+                      src="/assets/aistudio/tvs_3s_showroom_isometric.webp"
                       alt="Authorized TVS 3S Dealership Isometric Showroom, EV Charging Station, and Service Workshop"
                       referrerPolicy="no-referrer"
                       onError={() => setHeroImgFailed(true)}
-                      className="w-full h-auto object-cover object-[72%_52%] scale-[1.03] select-none"
+                      className="w-full h-auto block select-none"
                     />
                   ) : (
                     <div className="aspect-[16/10] w-full flex flex-col items-center justify-center bg-gradient-to-br from-[#0f1f4b] to-[#1d3a80] text-white p-8 text-center">
@@ -844,17 +873,17 @@ export function TvsShowcaseExperience({ store, onEnterErp }: TvsShowcaseExperien
         </div>
       </section>
 
-      {/* SECTION 2: INTERACTIVE ANIMATED TVS 2027 LINEUP SHOWCASE */}
+      {/* SECTION 2: INTERACTIVE 3D STUDIO & TVS 2027 LINEUP SHOWCASE */}
       <section id="lineup" className="py-16 lg:py-20 bg-white border-b border-slate-200/80">
         <div className="max-w-[1380px] mx-auto px-4 sm:px-6 lg:px-10">
-          <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-10">
+          <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-8">
             <div className="space-y-2 max-w-2xl">
-              <div className="text-xs font-semibold text-[#d91b38]">01. 2027 Showroom Lineup</div>
+              <div className="text-xs font-semibold text-[#d91b38]">01. Interactive 3D Showroom & 2027 Lineup</div>
               <h2 className="font-display text-3xl sm:text-4xl font-bold tracking-tight text-[#0f1f4b]">
                 Precision Machines for Every Indian Road
               </h2>
               <p className="text-sm sm:text-base text-slate-600">
-                Hover over any TVS machine to preview wheel dynamics and live showroom VIN stock directly from our dealership floor.
+                Drag to orbit in 360°, switch factory clearcoat finishes, test LED DRLs, or inspect the exploded chassis engineering of any TVS machine.
               </p>
             </div>
 
@@ -877,84 +906,136 @@ export function TvsShowcaseExperience({ store, onEnterErp }: TvsShowcaseExperien
             </div>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {filteredVehicles.map((v, idx) => (
-              <motion.article
-                key={v.model}
-                initial={{ opacity: 0, y: 18 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true, amount: 0.15 }}
-                transition={{ duration: 0.4, delay: Math.min(idx * 0.06, 0.24), ease: HERO_EASE }}
-                className="group bg-white border border-slate-200 rounded-xl p-5 flex flex-col justify-between gap-4 hover:border-[#0f1f4b]/40 transition-colors"
-              >
-                <div className="space-y-4">
-                  {/* Animated Automotive Vector Showcase */}
-                  <AnimatedVehicleVector category={v.category} accentHex={v.accentHex} />
-
-                  {/* Quiet unboxed metadata line */}
-                  <div className="flex items-center justify-between gap-2 text-xs text-slate-500">
-                    <span>
-                      {v.category} · {v.colour}
-                    </span>
-                    <span
-                      className={`font-mono font-medium ${
-                        v.inStockCount > 0 ? 'text-emerald-700' : 'text-amber-700'
-                      }`}
-                    >
-                      {v.inStockCount > 0 ? `${v.inStockCount} VIN Ready` : 'Priority Order'}
-                    </span>
-                  </div>
-
-                  <div>
-                    <h3 className="font-display text-lg font-bold text-[#0f1f4b]">{v.model}</h3>
-                    <p className="text-xs text-slate-600 mt-0.5">{v.variant}</p>
-                  </div>
-
-                  {/* Engineering specs grid */}
-                  <dl className="grid grid-cols-2 gap-3 pt-3 border-t border-slate-100 text-xs">
-                    <div>
-                      <dt className="text-slate-500">Powertrain</dt>
-                      <dd className="font-medium text-[#0f1f4b] mt-0.5">{v.powerMetric}</dd>
-                    </div>
-                    <div>
-                      <dt className="text-slate-500">Highlight</dt>
-                      <dd className="font-medium text-[#0f1f4b] mt-0.5">{v.techTag}</dd>
-                    </div>
-                  </dl>
+          {/* Flagship Interactive 3D Three.js Turntable Studio (lazy-loaded) */}
+          <div id="studio-3d" className="mb-10 scroll-mt-20">
+            <Suspense
+              fallback={
+                <div className="w-full h-[540px] sm:h-[600px] lg:h-[640px] rounded-2xl bg-[#0b1328] border border-slate-800 flex flex-col items-center justify-center text-white p-6">
+                  <div className="font-display text-lg font-bold">Loading 360° TVS 3D Studio</div>
+                  <p className="text-xs text-slate-400 mt-1">
+                    Preparing clearcoat materials and showroom turntable...
+                  </p>
                 </div>
+              }
+            >
+              <TvsBike3DStudio
+                selectedModel={selected3DModel}
+                onSelectModel={setSelected3DModel}
+                availableModels={showcaseVehicles}
+                onBookTestRide={handleBookModelClick}
+                onEstimateEmi={handleEstimateModelEmi}
+              />
+            </Suspense>
+          </div>
 
-                <div className="pt-4 border-t border-slate-100 space-y-3">
-                  <div className="flex items-baseline justify-between gap-2">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            {filteredVehicles.map((v, idx) => {
+              const thumbUrl = bikeThumbnails[v.model];
+              const isSelectedInStudio = selected3DModel === v.model;
+              return (
+                <motion.article
+                  key={v.model}
+                  initial={{ opacity: 0, y: 18 }}
+                  whileInView={{ opacity: 1, y: 0 }}
+                  viewport={{ once: true, amount: 0.15 }}
+                  transition={{ duration: 0.4, delay: Math.min(idx * 0.06, 0.24), ease: HERO_EASE }}
+                  className={`group bg-white border rounded-xl p-5 flex flex-col justify-between gap-4 transition-colors ${
+                    isSelectedInStudio
+                      ? 'border-[#d91b38] ring-1 ring-[#d91b38]/20'
+                      : 'border-slate-200 hover:border-[#0f1f4b]/40'
+                  }`}
+                >
+                  <div className="space-y-4">
+                    {/* Real 3D PBR Studio Render Card (click to inspect in live 360° studio) */}
+                    <button
+                      type="button"
+                      onClick={() => handleInspectModelIn3D(v.model)}
+                      aria-label={`Inspect ${v.model} in 360° 3D Studio`}
+                      className="relative block w-full h-44 overflow-hidden rounded-lg bg-gradient-to-br from-[#0e1a36] via-[#13244a] to-[#0a1226] border border-slate-200/80 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d91b38]"
+                    >
+                      {thumbUrl ? (
+                        <img
+                          src={thumbUrl}
+                          alt={`3D studio model of ${v.model}`}
+                          referrerPolicy="no-referrer"
+                          className="w-full h-full object-contain transition-transform duration-300 group-hover:scale-105"
+                        />
+                      ) : (
+                        <div className="w-full h-full flex items-center justify-center">
+                          <AnimatedVehicleVector category={v.category} accentHex={v.accentHex} />
+                        </div>
+                      )}
+                      <span className="absolute bottom-2.5 right-2.5 inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold text-white bg-[#0b1328]/85 border border-white/15 rounded-md group-hover:bg-[#d91b38] group-hover:border-[#d91b38] transition-colors">
+                        <Box className="w-3 h-3" />
+                        {isSelectedInStudio ? 'Active in 3D' : 'Inspect 3D'}
+                      </span>
+                    </button>
+
+                    {/* Quiet unboxed metadata line */}
+                    <div className="flex items-center justify-between gap-2 text-xs text-slate-500">
+                      <span>
+                        {v.category} · {v.colour}
+                      </span>
+                      <span
+                        className={`font-mono font-medium ${
+                          v.inStockCount > 0 ? 'text-emerald-700' : 'text-amber-700'
+                        }`}
+                      >
+                        {v.inStockCount > 0 ? `${v.inStockCount} VIN Ready` : 'Priority Order'}
+                      </span>
+                    </div>
+
                     <div>
-                      <div className="text-[11px] text-slate-500">Ex-Showroom Raipur</div>
-                      <div className="font-mono text-xl font-bold tabular-nums text-[#0f1f4b]">
-                        {formatINR(v.price)}
+                      <h3 className="font-display text-lg font-bold text-[#0f1f4b]">{v.model}</h3>
+                      <p className="text-xs text-slate-600 mt-0.5">{v.variant}</p>
+                    </div>
+
+                    {/* Engineering specs grid */}
+                    <dl className="grid grid-cols-2 gap-3 pt-3 border-t border-slate-100 text-xs">
+                      <div>
+                        <dt className="text-slate-500">Powertrain</dt>
+                        <dd className="font-medium text-[#0f1f4b] mt-0.5">{v.powerMetric}</dd>
+                      </div>
+                      <div>
+                        <dt className="text-slate-500">Highlight</dt>
+                        <dd className="font-medium text-[#0f1f4b] mt-0.5">{v.techTag}</dd>
+                      </div>
+                    </dl>
+                  </div>
+
+                  <div className="pt-4 border-t border-slate-100 space-y-3">
+                    <div className="flex items-baseline justify-between gap-2">
+                      <div>
+                        <div className="text-[11px] text-slate-500">Ex-Showroom Raipur</div>
+                        <div className="font-mono text-xl font-bold tabular-nums text-[#0f1f4b]">
+                          {formatINR(v.price)}
+                        </div>
+                      </div>
+                      <div className="text-right text-[11px] text-slate-500 font-mono tabular-nums">
+                        {v.freeServices} Free Services
                       </div>
                     </div>
-                    <div className="text-right text-[11px] text-slate-500 font-mono tabular-nums">
-                      {v.freeServices} Free Services
+
+                    <div className="grid grid-cols-2 gap-2.5">
+                      <button
+                        type="button"
+                        onClick={() => handleEstimateModelEmi(v.model)}
+                        className="px-3 py-2 text-xs font-semibold text-[#0f1f4b] bg-slate-50 border border-slate-200 hover:border-[#0f1f4b] rounded-lg transition-colors whitespace-nowrap"
+                      >
+                        Estimate EMI
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleBookModelClick(v.model)}
+                        className="px-3 py-2 text-xs font-semibold text-white bg-[#d91b38] hover:bg-[#b8142e] rounded-lg transition-colors whitespace-nowrap"
+                      >
+                        Book Test Ride
+                      </button>
                     </div>
                   </div>
-
-                  <div className="grid grid-cols-2 gap-2.5">
-                    <button
-                      type="button"
-                      onClick={() => handleEstimateModelEmi(v.model)}
-                      className="px-3 py-2 text-xs font-semibold text-[#0f1f4b] bg-slate-50 border border-slate-200 hover:border-[#0f1f4b] rounded-lg transition-colors whitespace-nowrap"
-                    >
-                      Estimate EMI
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleBookModelClick(v.model)}
-                      className="px-3 py-2 text-xs font-semibold text-white bg-[#d91b38] hover:bg-[#b8142e] rounded-lg transition-colors whitespace-nowrap"
-                    >
-                      Book Test Ride
-                    </button>
-                  </div>
-                </div>
-              </motion.article>
-            ))}
+                </motion.article>
+              );
+            })}
           </div>
         </div>
       </section>
