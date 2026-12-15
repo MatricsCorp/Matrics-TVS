@@ -661,8 +661,27 @@ async function startServer() {
     });
   } else {
     const distDir = path.resolve(__dirname, 'dist');
-    app.use(express.static(distDir));
+    app.use(
+      express.static(distDir, {
+        etag: true,
+        lastModified: true,
+        setHeaders(res, filePath) {
+          if (filePath.endsWith('.html')) {
+            res.setHeader('Cache-Control', 'no-cache');
+          } else if (
+            filePath.includes(`${path.sep}assets${path.sep}`) &&
+            /\.(?:js|css|woff2?)$/i.test(filePath)
+          ) {
+            // Content-hashed Vite bundles are safe to cache immutably for 1 year
+            res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+          } else if (/\.(?:webp|png|svg|ico)$/i.test(filePath)) {
+            res.setHeader('Cache-Control', 'public, max-age=604800, stale-while-revalidate=86400');
+          }
+        },
+      })
+    );
     app.get('*', (_req: Request, res: Response) => {
+      res.setHeader('Cache-Control', 'no-cache');
       res.sendFile(path.join(distDir, 'index.html'));
     });
   }

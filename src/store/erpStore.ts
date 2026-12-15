@@ -410,6 +410,7 @@ export function useErpStore() {
   const [cloudError, setCloudError] = useState<string | null>(null);
 
   const cloudReadyRef = useRef(false);
+  const lastSyncedStateRef = useRef<ErpState | null>(null);
   const seenAlertIdsRef = useRef<Record<string, boolean>>({});
   const adminSoundRef = useRef(true);
   const activeRoleRef = useRef<UserRole>('Dealer Owner');
@@ -513,6 +514,7 @@ export function useErpStore() {
         setCloudTenantId(res.tenantId);
         recordRevisionsRef.current = res.revisions;
         recordHashesRef.current = res.hashes;
+        lastSyncedStateRef.current = res.loadedState;
         setState(res.loadedState);
         cloudReadyRef.current = true;
         setCloudSyncStatus('synced');
@@ -542,7 +544,11 @@ export function useErpStore() {
           }
         });
         if (hasNewer) {
-          setState((prev) => mergeNormalizedRecordsIntoState(prev, patch));
+          setState((prev) => {
+            const merged = mergeNormalizedRecordsIntoState(prev, patch);
+            lastSyncedStateRef.current = merged;
+            return merged;
+          });
           setCloudSyncStatus('synced');
         }
       },
@@ -611,6 +617,7 @@ export function useErpStore() {
   // Debounced per-record Firestore persistence using optimistic concurrency transactions (revision == existing + 1)
   useEffect(() => {
     if (!authUser || !cloudTenantId || !cloudReadyRef.current) return;
+    if (lastSyncedStateRef.current === state) return;
     const timer = window.setTimeout(async () => {
       setCloudSyncStatus('syncing');
       try {
@@ -623,6 +630,7 @@ export function useErpStore() {
         );
         recordHashesRef.current = result.nextHashes;
         recordRevisionsRef.current = result.nextRevisions;
+        lastSyncedStateRef.current = state;
         if (result.conflicts.length > 0) {
           notify(
             'blocked',

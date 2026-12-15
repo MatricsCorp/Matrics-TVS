@@ -401,11 +401,37 @@ export async function bootstrapAndLoadCloudState(
   const assignedRole: UserRole = isBootAdmin ? 'Dealer Owner' : 'Sales Executive';
 
   const userPath = `users/${uid}`;
+  const piiPath = `users/${uid}/private/info`;
+  const tenantPath = `dealerships/${tenantId}`;
+  const memberPath = `dealerships/${tenantId}/members/${uid}`;
+
+  const userRef = doc(db, 'users', uid);
+  const piiRef = doc(db, 'users', uid, 'private', 'info');
+  const tenantRef = doc(db, 'dealerships', tenantId);
+  const memberRef = doc(db, 'dealerships', tenantId, 'members', uid);
+
+  // Fetch all 4 bootstrap documents in parallel (1 RTT instead of 4 sequential RTTs)
+  let userSnap;
+  let piiSnap;
+  let tenantSnap;
+  let memberSnap;
   try {
-    const userRef = doc(db, 'users', uid);
-    const snap = await getDoc(userRef);
-    if (!snap.exists()) {
-      await setDoc(userRef, {
+    [userSnap, piiSnap, tenantSnap, memberSnap] = await Promise.all([
+      getDoc(userRef),
+      getDoc(piiRef),
+      getDoc(tenantRef),
+      getDoc(memberRef),
+    ]);
+  } catch (err) {
+    handleFirestoreError(err, OperationType.GET, tenantPath);
+    throw err;
+  }
+
+  // Create any missing independent root/profile docs in parallel before member creation
+  const rootBootstrapWrites: Promise<void>[] = [];
+  if (!userSnap.exists()) {
+    rootBootstrapWrites.push(
+      setDoc(userRef, {
         uid,
         displayName: (user.displayName || 'Dealership User').slice(0, 100),
         role: assignedRole,
@@ -415,34 +441,26 @@ export async function bootstrapAndLoadCloudState(
         active: true,
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
-      });
-    }
-  } catch (err) {
-    handleFirestoreError(err, OperationType.WRITE, userPath);
+      }).catch((err) => {
+        handleFirestoreError(err, OperationType.WRITE, userPath);
+      })
+    );
   }
-
-  const piiPath = `users/${uid}/private/info`;
-  try {
-    const piiRef = doc(db, 'users', uid, 'private', 'info');
-    const snap = await getDoc(piiRef);
-    if (!snap.exists()) {
-      await setDoc(piiRef, {
+  if (!piiSnap.exists()) {
+    rootBootstrapWrites.push(
+      setDoc(piiRef, {
         uid,
         email: (user.email || 'user@apextvs.in').slice(0, 160),
         phone: (user.phoneNumber || '').slice(0, 32),
         updatedAt: serverTimestamp(),
-      });
-    }
-  } catch (err) {
-    handleFirestoreError(err, OperationType.WRITE, piiPath);
+      }).catch((err) => {
+        handleFirestoreError(err, OperationType.WRITE, piiPath);
+      })
+    );
   }
-
-  const tenantPath = `dealerships/${tenantId}`;
-  try {
-    const tenantRef = doc(db, 'dealerships', tenantId);
-    const snap = await getDoc(tenantRef);
-    if (!snap.exists()) {
-      await setDoc(tenantRef, {
+  if (!tenantSnap.exists()) {
+    rootBootstrapWrites.push(
+      setDoc(tenantRef, {
         id: tenantId,
         dealershipName: fallbackState.dealershipName.slice(0, 120),
         dealerCode: fallbackState.dealerCode.slice(0, 40),
@@ -452,19 +470,20 @@ export async function bootstrapAndLoadCloudState(
         closedPeriods: fallbackState.closedPeriods.slice(0, 24),
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
-      });
-    }
-  } catch (err) {
-    handleFirestoreError(err, OperationType.WRITE, tenantPath);
+      }).catch((err) => {
+        handleFirestoreError(err, OperationType.WRITE, tenantPath);
+      })
+    );
+  }
+  if (rootBootstrapWrites.length > 0) {
+    await Promise.all(rootBootstrapWrites);
   }
 
+  // Members rule checks exists(/dealerships/{tenantId}), so create member only after tenant exists
   let effectiveMemberRole: UserRole = 'Dealer Owner';
   let effectiveMemberRoles: UserRole[] = ['Dealer Owner'];
-  const memberPath = `dealerships/${tenantId}/members/${uid}`;
-  try {
-    const memberRef = doc(db, 'dealerships', tenantId, 'members', uid);
-    const snap = await getDoc(memberRef);
-    if (!snap.exists()) {
+  if (!memberSnap.exists()) {
+    try {
       await setDoc(memberRef, {
         uid,
         tenantId,
@@ -474,19 +493,19 @@ export async function bootstrapAndLoadCloudState(
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
       });
-    } else {
-      const mData = snap.data();
-      if (typeof mData.role === 'string') {
-        effectiveMemberRole = mData.role as UserRole;
-      }
-      if (Array.isArray(mData.roles) && mData.roles.length > 0) {
-        effectiveMemberRoles = mData.roles as UserRole[];
-      } else {
-        effectiveMemberRoles = [effectiveMemberRole];
-      }
+    } catch (err) {
+      handleFirestoreError(err, OperationType.WRITE, memberPath);
     }
-  } catch (err) {
-    handleFirestoreError(err, OperationType.WRITE, memberPath);
+  } else {
+    const mData = memberSnap.data();
+    if (typeof mData.role === 'string') {
+      effectiveMemberRole = mData.role as UserRole;
+    }
+    if (Array.isArray(mData.roles) && mData.roles.length > 0) {
+      effectiveMemberRoles = mData.roles as UserRole[];
+    } else {
+      effectiveMemberRoles = [effectiveMemberRole];
+    }
   }
 
   const revisions: Record<string, number> = {};
@@ -596,14 +615,31 @@ export async function persistChangedRecords(
 
   // Guard cap per flush to avoid accidental bulk quota spikes
   const MAX_WRITES_PER_FLUSH = 25;
+  const BATCH_CONCURRENCY = 5;
 
+  // Collect changed records up to MAX_WRITES_PER_FLUSH before executing in bounded parallel batches
+  const pending: Array<{ key: string; rec: ExtractedRecord; hash: string }> = [];
   for (const [key, rec] of extracted.entries()) {
-    if (writes >= MAX_WRITES_PER_FLUSH) break;
+    if (pending.length >= MAX_WRITES_PER_FLUSH) break;
     const hash = fingerprintPayload(rec.payload);
     if (prevHashes[key] === hash) continue;
+    pending.push({ key, rec, hash });
+  }
 
+  if (pending.length === 0) {
+    return { nextHashes, nextRevisions, writes: 0, conflicts };
+  }
+
+  const persistSingle = async ({
+    key,
+    rec,
+    hash,
+  }: {
+    key: string;
+    rec: ExtractedRecord;
+    hash: string;
+  }) => {
     if (rec.bucket === 'journals') {
-      // Append-only immutable journal voucher (create only, never update)
       const path = `dealerships/${tenantId}/journals/${rec.docId}`;
       const jRef = doc(db, 'dealerships', tenantId, 'journals', rec.docId);
       try {
@@ -626,7 +662,7 @@ export async function persistChangedRecords(
       } catch (err) {
         handleFirestoreError(err, OperationType.CREATE, path);
       }
-      continue;
+      return;
     }
 
     if (rec.bucket === 'approvals') {
@@ -680,7 +716,7 @@ export async function persistChangedRecords(
           handleFirestoreError(err, expectedRev ? OperationType.UPDATE : OperationType.CREATE, path);
         }
       }
-      continue;
+      return;
     }
 
     // Per-record accountsRecords or opsRecords with strict revision == existing + 1 transaction
@@ -730,6 +766,10 @@ export async function persistChangedRecords(
         handleFirestoreError(err, expectedRev ? OperationType.UPDATE : OperationType.CREATE, path);
       }
     }
+  };
+
+  for (let i = 0; i < pending.length; i += BATCH_CONCURRENCY) {
+    await Promise.all(pending.slice(i, i + BATCH_CONCURRENCY).map(persistSingle));
   }
 
   return { nextHashes, nextRevisions, writes, conflicts };

@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useMemo, useRef, useState } from 'react';
 import { motion, useScroll, useSpring, useTransform } from 'motion/react';
 import {
   ArrowRight,
@@ -21,6 +21,7 @@ import {
   Zap,
 } from 'lucide-react';
 import { TVS_MODELS_CATALOG } from '../data/seedData';
+import { getTvsBikeArtwork } from '../data/tvsBikeMedia';
 import { ErpStore } from '../store/erpStore';
 import { NavSection } from '../types/erp';
 import { formatINR } from '../utils/format';
@@ -349,28 +350,10 @@ export function TvsShowcaseExperience({ store, onEnterErp }: TvsShowcaseExperien
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [selectedCategory, setSelectedCategory] = useState<VehicleCategory>('All');
   const [selected3DModel, setSelected3DModel] = useState<string>(TVS_MODELS_CATALOG[1].model);
-  const [bikeThumbnails, setBikeThumbnails] = useState<Record<string, string>>({});
+  const [failedThumbModels, setFailedThumbModels] = useState<Record<string, boolean>>({});
   const [activeHotspotId, setActiveHotspotId] = useState<string>(DEALERSHIP_HOTSPOTS[0].id);
   const [clusterMode, setClusterMode] = useState<'race' | 'ev'>('race');
   const [heroImgFailed, setHeroImgFailed] = useState(false);
-
-  // Capture crisp single-context 3D PBR renders for all lineup cards (code-split async)
-  useEffect(() => {
-    let active = true;
-    import('../three/tvsThumbnailRenderer')
-      .then(({ getTvsBike3DThumbnails }) =>
-        getTvsBike3DThumbnails(TVS_MODELS_CATALOG.map((m) => m.model))
-      )
-      .then((thumbs) => {
-        if (active) setBikeThumbnails(thumbs);
-      })
-      .catch(() => {
-        // Fallback vector artwork remains displayed cleanly
-      });
-    return () => {
-      active = false;
-    };
-  }, []);
 
   // Interactive EMI Calculator state
   const [emiModelName, setEmiModelName] = useState<string>(TVS_MODELS_CATALOG[1].model);
@@ -758,6 +741,8 @@ export function TvsShowcaseExperience({ store, onEnterErp }: TvsShowcaseExperien
                     <img
                       src="/assets/aistudio/tvs_3s_showroom_isometric.webp"
                       alt="Authorized TVS 3S Dealership Isometric Showroom, EV Charging Station, and Service Workshop"
+                      fetchPriority="high"
+                      decoding="async"
                       referrerPolicy="no-referrer"
                       onError={() => setHeroImgFailed(true)}
                       className="w-full h-auto block select-none"
@@ -883,7 +868,7 @@ export function TvsShowcaseExperience({ store, onEnterErp }: TvsShowcaseExperien
                 Precision Machines for Every Indian Road
               </h2>
               <p className="text-sm sm:text-base text-slate-600">
-                Drag to orbit in 360°, switch factory clearcoat finishes, test LED DRLs, or inspect the exploded chassis engineering of any TVS machine.
+                Explore model-accurate 3D cartoon studio renders with interactive engineering callouts, or switch into 360° WebGL orbit to inspect clearcoat finishes and exploded chassis assemblies.
               </p>
             </div>
 
@@ -906,14 +891,14 @@ export function TvsShowcaseExperience({ store, onEnterErp }: TvsShowcaseExperien
             </div>
           </div>
 
-          {/* Flagship Interactive 3D Three.js Turntable Studio (lazy-loaded) */}
+          {/* Flagship Interactive 3D Cartoon Studio & 360° WebGL Turntable (lazy-loaded) */}
           <div id="studio-3d" className="mb-10 scroll-mt-20">
             <Suspense
               fallback={
-                <div className="w-full h-[540px] sm:h-[600px] lg:h-[640px] rounded-2xl bg-[#0b1328] border border-slate-800 flex flex-col items-center justify-center text-white p-6">
-                  <div className="font-display text-lg font-bold">Loading 360° TVS 3D Studio</div>
-                  <p className="text-xs text-slate-400 mt-1">
-                    Preparing clearcoat materials and showroom turntable...
+                <div className="w-full h-[540px] sm:h-[600px] lg:h-[640px] rounded-2xl bg-[#f3f5f8] border border-slate-200 flex flex-col items-center justify-center text-[#0f1f4b] p-6">
+                  <div className="font-display text-lg font-bold">Loading TVS 3D Studio</div>
+                  <p className="text-xs text-slate-500 mt-1">
+                    Preparing model-accurate 3D cartoon artwork and showroom controls...
                   </p>
                 </div>
               }
@@ -930,7 +915,8 @@ export function TvsShowcaseExperience({ store, onEnterErp }: TvsShowcaseExperien
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             {filteredVehicles.map((v, idx) => {
-              const thumbUrl = bikeThumbnails[v.model];
+              const artwork = getTvsBikeArtwork(v.model);
+              const imgFailed = Boolean(failedThumbModels[v.model]);
               const isSelectedInStudio = selected3DModel === v.model;
               return (
                 <motion.article
@@ -946,28 +932,34 @@ export function TvsShowcaseExperience({ store, onEnterErp }: TvsShowcaseExperien
                   }`}
                 >
                   <div className="space-y-4">
-                    {/* Real 3D PBR Studio Render Card (click to inspect in live 360° studio) */}
+                    {/* Model-Accurate 3D Cartoon Studio Card (click to inspect in flagship studio) */}
                     <button
                       type="button"
                       onClick={() => handleInspectModelIn3D(v.model)}
-                      aria-label={`Inspect ${v.model} in 360° 3D Studio`}
-                      className="relative block w-full h-44 overflow-hidden rounded-lg bg-gradient-to-br from-[#0e1a36] via-[#13244a] to-[#0a1226] border border-slate-200/80 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d91b38]"
+                      aria-label={`Inspect ${v.model} in 3D Studio`}
+                      style={{ backgroundColor: artwork.studioBg }}
+                      className="relative block w-full aspect-[4/3] overflow-hidden rounded-lg border border-slate-200/80 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d91b38]"
                     >
-                      {thumbUrl ? (
+                      {!imgFailed ? (
                         <img
-                          src={thumbUrl}
-                          alt={`3D studio model of ${v.model}`}
+                          src={artwork.imageSrc}
+                          alt={`Stylized 3D cartoon model of ${v.model}`}
+                          loading="lazy"
+                          decoding="async"
                           referrerPolicy="no-referrer"
-                          className="w-full h-full object-contain transition-transform duration-300 group-hover:scale-105"
+                          onError={() =>
+                            setFailedThumbModels((prev) => ({ ...prev, [v.model]: true }))
+                          }
+                          className="w-full h-full object-contain transition-transform duration-300 ease-out group-hover:scale-[1.04]"
                         />
                       ) : (
                         <div className="w-full h-full flex items-center justify-center">
                           <AnimatedVehicleVector category={v.category} accentHex={v.accentHex} />
                         </div>
                       )}
-                      <span className="absolute bottom-2.5 right-2.5 inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold text-white bg-[#0b1328]/85 border border-white/15 rounded-md group-hover:bg-[#d91b38] group-hover:border-[#d91b38] transition-colors">
+                      <span className="absolute bottom-2.5 right-2.5 inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold text-white bg-[#0f1f4b]/90 rounded-md group-hover:bg-[#d91b38] transition-colors">
                         <Box className="w-3 h-3" />
-                        {isSelectedInStudio ? 'Active in 3D' : 'Inspect 3D'}
+                        {isSelectedInStudio ? 'Active in Studio' : 'Inspect 3D'}
                       </span>
                     </button>
 

@@ -48,13 +48,13 @@ export const TVS_3D_CATALOG: Record<string, TvsModel3DSpec> = {
   'TVS Raider 125': {
     modelName: 'TVS Raider 125',
     archetype: 'raider',
-    defaultFinishId: 'striking-red',
+    defaultFinishId: 'fiery-yellow',
     wheelbaseLabel: '1,326 mm',
     kerbWeightLabel: '123 kg',
     engineOrMotorLabel: '124.8 cc Air & Oil-Cooled 3V',
     finishes: [
+      { id: 'fiery-yellow', label: 'Fiery Yellow', hex: '#f5b800', secondaryHex: '#111827', stripeHex: '#111827', metalness: 0.32, roughness: 0.22, clearcoat: 1.0 },
       { id: 'striking-red', label: 'Striking Red', hex: '#d91b38', secondaryHex: '#111827', stripeHex: '#e2e8f0', metalness: 0.45, roughness: 0.22, clearcoat: 1.0 },
-      { id: 'fiery-yellow', label: 'Fiery Yellow', hex: '#eab308', secondaryHex: '#0f172a', stripeHex: '#111827', metalness: 0.35, roughness: 0.22, clearcoat: 1.0 },
       { id: 'blazing-blue', label: 'Blazing Blue', hex: '#1546a0', secondaryHex: '#111827', stripeHex: '#38bdf8', metalness: 0.58, roughness: 0.22, clearcoat: 1.0 },
       { id: 'wicked-black', label: 'Wicked Black', hex: '#1a1f2e', secondaryHex: '#0f172a', stripeHex: '#d91b38', metalness: 0.4, roughness: 0.42, clearcoat: 0.45 },
     ],
@@ -122,7 +122,7 @@ export const TVS_3D_CATALOG: Record<string, TvsModel3DSpec> = {
     kerbWeightLabel: '89 kg',
     engineOrMotorLabel: '99.7 cc ET-Fi Heavy Duty',
     finishes: [
-      { id: 'mineral-purple', label: 'Lustre Gold-Navy', hex: '#1e3a5f', secondaryHex: '#1f2937', stripeHex: '#f59e0b', metalness: 0.52, roughness: 0.25, clearcoat: 0.95 },
+      { id: 'mineral-purple', label: 'Mineral Purple', hex: '#382468', secondaryHex: '#181c24', stripeHex: '#cbd5e1', metalness: 0.54, roughness: 0.24, clearcoat: 0.95 },
       { id: 'coral-red', label: 'Heavy-Duty Red', hex: '#b91c1c', secondaryHex: '#1f2937', stripeHex: '#e2e8f0', metalness: 0.42, roughness: 0.26, clearcoat: 0.95 },
       { id: 'forest-green', label: 'Mint Green', hex: '#166534', secondaryHex: '#1f2937', stripeHex: '#e2e8f0', metalness: 0.45, roughness: 0.26, clearcoat: 0.95 },
     ],
@@ -1099,13 +1099,34 @@ function buildMotorcycleModel(
   projectorCore.position.set(0.125, 0.01, 0);
   cowlGroup.add(projectorCore);
 
-  // Signature Fang DRL strips (left & right)
-  for (const side of [-1, 1]) {
-    const drl = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.085, 0.014), kit.drlEmissive);
-    drl.position.set(0.118, 0.045, side * 0.066);
-    drl.rotation.z = -0.35;
-    drl.rotation.x = side * 0.25;
-    cowlGroup.add(drl);
+  // Model-accurate LED DRL signatures (Apache twin fangs, Raider X-DRL, StaR City+ eyebrow DRL)
+  if (isRaider) {
+    // Raider 125 signature angular X-shaped split DRL
+    for (const side of [-1, 1]) {
+      const upperArm = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.068, 0.013), kit.drlEmissive);
+      upperArm.position.set(0.125, 0.042, side * 0.044);
+      upperArm.rotation.x = side * 0.62;
+      cowlGroup.add(upperArm);
+
+      const lowerArm = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.068, 0.013), kit.drlEmissive);
+      lowerArm.position.set(0.125, -0.022, side * 0.044);
+      lowerArm.rotation.x = side * -0.62;
+      cowlGroup.add(lowerArm);
+    }
+  } else if (isCommuter) {
+    // StaR City+ sleek upper eyebrow LED DRL strip
+    const eyebrow = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.016, 0.135), kit.drlEmissive);
+    eyebrow.position.set(0.12, 0.072, 0);
+    cowlGroup.add(eyebrow);
+  } else {
+    // Apache RTR 160 4V signature twin fang DRL strips
+    for (const side of [-1, 1]) {
+      const drl = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.095, 0.014), kit.drlEmissive);
+      drl.position.set(0.12, 0.048, side * 0.064);
+      drl.rotation.z = -0.32;
+      drl.rotation.x = side * 0.28;
+      cowlGroup.add(drl);
+    }
   }
 
   frontForkGroup.add(cowlGroup);
@@ -1549,15 +1570,14 @@ function buildScooterModel(
     tVert.rotation.z = 0.24;
     bodyworkGroup.add(tVert);
   } else if (isJupiter) {
-    // Jupiter MetalMax vertical chrome crest & sleek DRL eyebrow
-    const chromeCrest = new THREE.Mesh(new THREE.BoxGeometry(0.024, 0.22, 0.055), kit.chrome);
-    chromeCrest.position.set(0.665, 0.64, 0);
-    chromeCrest.rotation.z = 0.22;
-    bodyworkGroup.add(chromeCrest);
+    // Jupiter 110 iconic full-width horizontal Infinity LED DRL light bar with chrome bezel
+    const bezelBar = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.052, 0.34), kit.chrome);
+    bezelBar.position.set(0.66, 0.62, 0);
+    bodyworkGroup.add(bezelBar);
 
-    const jupDrl = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.024, 0.25), kit.drlEmissive);
-    jupDrl.position.set(0.668, 0.74, 0);
-    bodyworkGroup.add(jupDrl);
+    const infinityBar = new THREE.Mesh(new THREE.BoxGeometry(0.025, 0.028, 0.31), kit.drlEmissive);
+    infinityBar.position.set(0.672, 0.62, 0);
+    bodyworkGroup.add(infinityBar);
   }
 
   // 5. SCULPTED REAR BODY SIDE PANELS
@@ -1739,9 +1759,19 @@ function buildXl100Model(kit: BikeMaterialKit): {
   ]);
   chassisGroup.add(new THREE.Mesh(new THREE.TubeGeometry(spine, 24, 0.026, 12, false), kit.paint));
 
-  const cargoDeck = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.036, 0.36), kit.frameMetal);
+  const cargoDeck = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.038, 0.38), kit.frameMetal);
   cargoDeck.position.set(0.08, 0.31, 0);
   chassisGroup.add(cargoDeck);
+
+  // Iconic XL100 Heavy Duty front tubular leg guard protecting the step-through bay
+  const legGuardCurve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(0.32, 0.32, -0.17),
+    new THREE.Vector3(0.36, 0.56, -0.17),
+    new THREE.Vector3(0.38, 0.58, 0),
+    new THREE.Vector3(0.36, 0.56, 0.17),
+    new THREE.Vector3(0.32, 0.32, 0.17),
+  ]);
+  chassisGroup.add(new THREE.Mesh(new THREE.TubeGeometry(legGuardCurve, 24, 0.012, 8, false), kit.frameMetal));
 
   // Compact horizontal 99.7cc engine
   const engine = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.16, 0.18), kit.darkAluminum);
