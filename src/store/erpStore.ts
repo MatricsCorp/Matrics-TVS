@@ -63,7 +63,7 @@ import {
 } from './crmReminderActions';
 import { createOps3sActions } from './ops3sActions';
 
-const STORAGE_KEY = 'apex_tvs_erp_state_v9';
+const STORAGE_KEY = 'apex_tvs_erp_state_v10';
 
 export interface GuardNotice {
   id: string;
