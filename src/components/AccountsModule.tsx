@@ -3,6 +3,7 @@ import { FileText, Plus } from 'lucide-react';
 import { ACCOUNT_MAP, CHART_OF_ACCOUNTS } from '../data/seedData';
 import { ErpStore } from '../store/erpStore';
 import { formatINR } from '../utils/format';
+import { useBackDismiss, useHistorySubTab } from '../utils/navigationHistory';
 import { ActiveDocument } from './DocumentModal';
 import { DataExchangePanel } from './DataExchangePanel';
 import { GstCreditNotePanel } from './Ops3sPanels';
@@ -24,10 +25,13 @@ type AccTab =
 
 export function AccountsModule({ store, onOpenDocument }: AccountsModuleProps) {
   const { state, ledger, financials } = store;
-  const [tab, setTab] = useState<AccTab>('daybook');
+  const [tab, setTab] = useHistorySubTab<AccTab>('accounts', 'daybook');
   const [deptFilter, setDeptFilter] = useState<string>('All');
   const [selectedAccountCode, setSelectedAccountCode] = useState<string | null>(null);
   const [showExpenseModal, setShowExpenseModal] = useState(false);
+
+  useBackDismiss(showExpenseModal, () => setShowExpenseModal(false), 'accounts-expense');
+  useBackDismiss(Boolean(selectedAccountCode), () => setSelectedAccountCode(null), 'accounts-ledger-detail');
 
   // Post Expense form
   const [expAccount, setExpAccount] = useState('5003');

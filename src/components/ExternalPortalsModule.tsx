@@ -15,6 +15,7 @@ import {
 import { ErpStore } from '../store/erpStore';
 import { ExternalPortalKey } from '../types/erp';
 import { formatINR } from '../utils/format';
+import { useHistorySubTab } from '../utils/navigationHistory';
 import { ActiveDocument } from './DocumentModal';
 
 interface ExternalPortalsProps {
@@ -34,7 +35,14 @@ const PORTAL_TABS: { key: ExternalPortalKey; label: string; scope: string }[] = 
 
 export function ExternalPortalsModule({ store, onOpenDocument }: ExternalPortalsProps) {
   const { state, ledger, financials } = store;
-  const activeKey: ExternalPortalKey = state.activeExternalPortal || 'customer';
+  const [activeKey, setHistoryPortal] = useHistorySubTab<ExternalPortalKey>(
+    'external_portals',
+    state.activeExternalPortal || 'customer'
+  );
+  const handleSelectPortal = (key: ExternalPortalKey) => {
+    setHistoryPortal(key);
+    store.setActiveExternalPortal(key);
+  };
   const [tvsSubPortal, setTvsSubPortal] = useState<'warranty' | 'supply' | 'accounts'>('warranty');
   const [toast, setToast] = useState<string | null>(null);
 
@@ -86,7 +94,10 @@ export function ExternalPortalsModule({ store, onOpenDocument }: ExternalPortals
           {state.activeExternalPortal && (
             <button
               type="button"
-              onClick={() => store.setActiveExternalPortal(null)}
+              onClick={() => {
+                setHistoryPortal('customer');
+                store.setActiveExternalPortal(null);
+              }}
               className="text-xs font-medium text-blue-700 hover:underline whitespace-nowrap"
             >
               Reset Portal Focus
@@ -99,7 +110,7 @@ export function ExternalPortalsModule({ store, onOpenDocument }: ExternalPortals
             <button
               key={t.key}
               type="button"
-              onClick={() => store.setActiveExternalPortal(t.key)}
+              onClick={() => handleSelectPortal(t.key)}
               className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap ${
                 activeKey === t.key
                   ? 'bg-white text-slate-900 shadow-sm'

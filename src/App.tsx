@@ -1,6 +1,7 @@
-import { lazy, Suspense, useEffect, useState } from 'react';
+import { Suspense, useCallback, useEffect, useState } from 'react';
 import {
   AlertTriangle,
+  ArrowLeft,
   ArrowRightLeft,
   BarChart3,
   Bell,
@@ -30,6 +31,8 @@ import {
   X,
 } from 'lucide-react';
 import type { ActiveDocument } from './components/DocumentModal';
+import { EdgeSwipeBackOverlay } from './components/EdgeSwipeBackOverlay';
+import { OverviewModule } from './components/OverviewModule';
 import { OfflineIndicator, PWAInstallButton } from './components/PWAInstallButton';
 import { TvsShowcaseExperience } from './components/TvsShowcaseExperience';
 import { canUserAccessTab, computeEffectivePermissions } from './data/rbacData';
@@ -37,87 +40,92 @@ import { ADMIN_ALERT_ROLES } from './store/attendanceActions';
 import { useErpStore } from './store/erpStore';
 import { NavSection } from './types/erp';
 import { formatDisplayDate, getIndianFyLabel } from './utils/erpHelpers';
+import { lazyWithRetry } from './utils/lazyWithRetry';
+import {
+  getCurrentHistoryDepth,
+  parseHashRoute,
+  pushAppRoute,
+  replaceAppRoute,
+  useBackDismiss,
+} from './utils/navigationHistory';
 
-// Route-level code splitting: lightweight initial shell for mobile technicians & frontline staff
-const AccountsModule = lazy(() =>
+// Route-level code splitting with automatic retry/recovery on transient chunk errors
+const AccountsModule = lazyWithRetry(() =>
   import('./components/AccountsModule').then((m) => ({ default: m.AccountsModule }))
 );
-const ActionQueueDrawer = lazy(() =>
+const ActionQueueDrawer = lazyWithRetry(() =>
   import('./components/ActionQueueDrawer').then((m) => ({ default: m.ActionQueueDrawer }))
 );
-const AiCopilotPanel = lazy(() =>
+const AiCopilotPanel = lazyWithRetry(() =>
   import('./components/AiCopilotPanel').then((m) => ({ default: m.AiCopilotPanel }))
 );
-const AttendanceModule = lazy(() =>
+const AttendanceModule = lazyWithRetry(() =>
   import('./components/AttendanceModule').then((m) => ({ default: m.AttendanceModule }))
 );
-const BillingDeskModule = lazy(() =>
+const BillingDeskModule = lazyWithRetry(() =>
   import('./components/BillingDeskModule').then((m) => ({ default: m.BillingDeskModule }))
 );
-const CrmModule = lazy(() =>
+const CrmModule = lazyWithRetry(() =>
   import('./components/CrmModule').then((m) => ({ default: m.CrmModule }))
 );
-const DocumentModal = lazy(() =>
+const DocumentModal = lazyWithRetry(() =>
   import('./components/DocumentModal').then((m) => ({ default: m.DocumentModal }))
 );
-const ExternalPortalsModule = lazy(() =>
+const ExternalPortalsModule = lazyWithRetry(() =>
   import('./components/ExternalPortalsModule').then((m) => ({ default: m.ExternalPortalsModule }))
 );
-const GlobalSearchModal = lazy(() =>
+const GlobalSearchModal = lazyWithRetry(() =>
   import('./components/GlobalSearchModal').then((m) => ({ default: m.GlobalSearchModal }))
 );
-const CashierWorkbench = lazy(() =>
+const CashierWorkbench = lazyWithRetry(() =>
   import('./components/FrontlineWorkbenches').then((m) => ({ default: m.CashierWorkbench }))
 );
-const SalesExecutiveWorkbench = lazy(() =>
+const SalesExecutiveWorkbench = lazyWithRetry(() =>
   import('./components/FrontlineWorkbenches').then((m) => ({ default: m.SalesExecutiveWorkbench }))
 );
-const ServiceAdvisorWorkbench = lazy(() =>
+const ServiceAdvisorWorkbench = lazyWithRetry(() =>
   import('./components/FrontlineWorkbenches').then((m) => ({ default: m.ServiceAdvisorWorkbench }))
 );
-const StorekeeperWorkbench = lazy(() =>
+const StorekeeperWorkbench = lazyWithRetry(() =>
   import('./components/FrontlineWorkbenches').then((m) => ({ default: m.StorekeeperWorkbench }))
 );
-const TechnicianWorkbench = lazy(() =>
+const TechnicianWorkbench = lazyWithRetry(() =>
   import('./components/FrontlineWorkbenches').then((m) => ({ default: m.TechnicianWorkbench }))
 );
-const InternalAuditWorkspace = lazy(() =>
+const InternalAuditWorkspace = lazyWithRetry(() =>
   import('./components/ManagementWorkspaces').then((m) => ({ default: m.InternalAuditWorkspace }))
 );
-const ServiceManagerBoard = lazy(() =>
+const ServiceManagerBoard = lazyWithRetry(() =>
   import('./components/ManagementWorkspaces').then((m) => ({ default: m.ServiceManagerBoard }))
 );
-const SuperAdminControlCentre = lazy(() =>
+const SuperAdminControlCentre = lazyWithRetry(() =>
   import('./components/ManagementWorkspaces').then((m) => ({ default: m.SuperAdminControlCentre }))
 );
-const MovementChainModule = lazy(() =>
+const MovementChainModule = lazyWithRetry(() =>
   import('./components/MovementChainModule').then((m) => ({ default: m.MovementChainModule }))
 );
-const OverviewModule = lazy(() =>
-  import('./components/OverviewModule').then((m) => ({ default: m.OverviewModule }))
-);
-const ReportsModule = lazy(() =>
+const ReportsModule = lazyWithRetry(() =>
   import('./components/ReportsModule').then((m) => ({ default: m.ReportsModule }))
 );
-const ShowroomModule = lazy(() =>
+const ShowroomModule = lazyWithRetry(() =>
   import('./components/ShowroomModule').then((m) => ({ default: m.ShowroomModule }))
 );
-const SparesModule = lazy(() =>
+const SparesModule = lazyWithRetry(() =>
   import('./components/SparesModule').then((m) => ({ default: m.SparesModule }))
 );
-const TabletPinModal = lazy(() =>
+const TabletPinModal = lazyWithRetry(() =>
   import('./components/TabletPinModal').then((m) => ({ default: m.TabletPinModal }))
 );
-const TvsLedgerModule = lazy(() =>
+const TvsLedgerModule = lazyWithRetry(() =>
   import('./components/TvsLedgerModule').then((m) => ({ default: m.TvsLedgerModule }))
 );
-const UsersRbacModule = lazy(() =>
+const UsersRbacModule = lazyWithRetry(() =>
   import('./components/UsersRbacModule').then((m) => ({ default: m.UsersRbacModule }))
 );
-const WarrantyModule = lazy(() =>
+const WarrantyModule = lazyWithRetry(() =>
   import('./components/WarrantyModule').then((m) => ({ default: m.WarrantyModule }))
 );
-const WorkshopModule = lazy(() =>
+const WorkshopModule = lazyWithRetry(() =>
   import('./components/WorkshopModule').then((m) => ({ default: m.WorkshopModule }))
 );
 
@@ -267,8 +275,10 @@ const NAV_GROUPS: NavItem['group'][] = [
 
 export default function App() {
   const store = useErpStore();
-  const [appMode, setAppMode] = useState<'showcase' | 'erp'>('showcase');
-  const [activeTab, setActiveTab] = useState<NavSection>('overview');
+  const initialRoute = parseHashRoute();
+  const [appMode, setAppMode] = useState<'showcase' | 'erp'>(initialRoute.mode);
+  const [activeTab, setActiveTab] = useState<NavSection>(initialRoute.tab);
+  const [historyDepth, setHistoryDepth] = useState<number>(() => getCurrentHistoryDepth());
   const [activeDoc, setActiveDoc] = useState<ActiveDocument>(null);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
@@ -276,6 +286,41 @@ export default function App() {
   const [aiDrawerOpen, setAiDrawerOpen] = useState(false);
   const [pinModalOpen, setPinModalOpen] = useState(false);
   const [mapsQuotaExceeded, setMapsQuotaExceeded] = useState(false);
+
+  // Register initial route in browser history and listen for Android/browser Back & Forward
+  useEffect(() => {
+    const parsed = parseHashRoute();
+    const curDepth = getCurrentHistoryDepth();
+    replaceAppRoute(parsed.mode, parsed.tab, parsed.subTab, curDepth);
+    setHistoryDepth(curDepth);
+
+    const syncFromHistory = () => {
+      const next = parseHashRoute();
+      setAppMode(next.mode);
+      setActiveTab(next.tab);
+      setHistoryDepth(getCurrentHistoryDepth());
+    };
+    const syncDepthOnly = () => {
+      setHistoryDepth(getCurrentHistoryDepth());
+    };
+
+    window.addEventListener('popstate', syncFromHistory);
+    window.addEventListener('hashchange', syncFromHistory);
+    window.addEventListener('apex-nav-depth-change', syncDepthOnly);
+    return () => {
+      window.removeEventListener('popstate', syncFromHistory);
+      window.removeEventListener('hashchange', syncFromHistory);
+      window.removeEventListener('apex-nav-depth-change', syncDepthOnly);
+    };
+  }, []);
+
+  // Let Android swipe-back / browser Back close open modals & drawers before navigating pages
+  useBackDismiss(Boolean(activeDoc), () => setActiveDoc(null), 'document-modal');
+  useBackDismiss(searchOpen, () => setSearchOpen(false), 'global-search');
+  useBackDismiss(queueOpen, () => setQueueOpen(false), 'action-queue');
+  useBackDismiss(aiDrawerOpen, () => setAiDrawerOpen(false), 'ai-drawer');
+  useBackDismiss(pinModalOpen, () => setPinModalOpen(false), 'tablet-pin');
+  useBackDismiss(mobileMenuOpen, () => setMobileMenuOpen(false), 'mobile-menu');
 
   useEffect(() => {
     const onQuotaExceeded = () => setMapsQuotaExceeded(true);
@@ -325,28 +370,121 @@ export default function App() {
     (u) => u.userType === 'System Login' && u.status === 'Active'
   );
 
-  const handleSelectNav = (id: NavSection) => {
-    if (!canUserAccessTab(store.currentUser, id)) return;
-    setActiveTab(id);
-    setMobileMenuOpen(false);
-  };
+  const handleSelectNav = useCallback(
+    (id: NavSection) => {
+      if (!canUserAccessTab(store.currentUser, id)) return;
+      setMobileMenuOpen(false);
+      setAppMode('erp');
+      setActiveTab(id);
+      const depth = pushAppRoute('erp', id);
+      setHistoryDepth(depth);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    },
+    [store.currentUser]
+  );
 
   const handleSwitchUser = (userId: string) => {
     const target = store.state.users.find((u) => u.id === userId);
     store.switchCurrentUser(userId);
     if (target) {
       const firstAllowed = computeEffectivePermissions(target).allowedTabs[0];
-      if (firstAllowed) setActiveTab(firstAllowed);
+      if (firstAllowed) {
+        setActiveTab(firstAllowed);
+        const depth = pushAppRoute('erp', firstAllowed);
+        setHistoryDepth(depth);
+      }
     }
   };
 
-  const handleEnterErp = (targetTab?: NavSection) => {
-    if (targetTab && canUserAccessTab(store.currentUser, targetTab)) {
-      setActiveTab(targetTab);
-    }
-    setAppMode('erp');
+  const handleEnterErp = useCallback(
+    (targetTab?: NavSection) => {
+      const resolvedTab =
+        targetTab && canUserAccessTab(store.currentUser, targetTab) ? targetTab : effectiveTab;
+      setActiveTab(resolvedTab);
+      setAppMode('erp');
+      const depth = pushAppRoute('erp', resolvedTab);
+      setHistoryDepth(depth);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    },
+    [effectiveTab, store.currentUser]
+  );
+
+  const handleExitToShowcase = useCallback(() => {
+    setMobileMenuOpen(false);
+    setAppMode('showcase');
+    const depth = pushAppRoute('showcase', activeTab);
+    setHistoryDepth(depth);
     window.scrollTo({ top: 0, behavior: 'smooth' });
-  };
+  }, [activeTab]);
+
+  const handleGoBack = useCallback(() => {
+    if (getCurrentHistoryDepth() > 0) {
+      window.history.back();
+      return;
+    }
+    // Graceful fallback if user landed directly on an ERP URL without prior in-app history
+    if (activeDoc) {
+      setActiveDoc(null);
+      return;
+    }
+    if (searchOpen) {
+      setSearchOpen(false);
+      return;
+    }
+    if (queueOpen) {
+      setQueueOpen(false);
+      return;
+    }
+    if (aiDrawerOpen) {
+      setAiDrawerOpen(false);
+      return;
+    }
+    if (pinModalOpen) {
+      setPinModalOpen(false);
+      return;
+    }
+    if (mobileMenuOpen) {
+      setMobileMenuOpen(false);
+      return;
+    }
+    if (appMode === 'erp') {
+      const parsed = parseHashRoute();
+      if (parsed.subTab) {
+        replaceAppRoute('erp', effectiveTab, null, 0);
+        window.dispatchEvent(new HashChangeEvent('hashchange'));
+        return;
+      }
+      const fallbackTab = allowedNavItems[0]?.id ?? 'overview';
+      if (effectiveTab !== fallbackTab && canUserAccessTab(store.currentUser, fallbackTab)) {
+        setActiveTab(fallbackTab);
+        replaceAppRoute('erp', fallbackTab, null, 0);
+        return;
+      }
+      setAppMode('showcase');
+      replaceAppRoute('showcase', effectiveTab, null, 0);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  }, [
+    activeDoc,
+    aiDrawerOpen,
+    allowedNavItems,
+    appMode,
+    effectiveTab,
+    mobileMenuOpen,
+    pinModalOpen,
+    queueOpen,
+    searchOpen,
+    store.currentUser,
+  ]);
+
+  const hasOpenOverlay =
+    Boolean(activeDoc) ||
+    searchOpen ||
+    queueOpen ||
+    aiDrawerOpen ||
+    pinModalOpen ||
+    mobileMenuOpen;
+  const canSwipeBack = appMode === 'erp' || historyDepth > 0 || hasOpenOverlay;
 
   if (appMode === 'showcase') {
     return (
@@ -368,6 +506,7 @@ export default function App() {
           </div>
         )}
         <TvsShowcaseExperience store={store} onEnterErp={handleEnterErp} />
+        <EdgeSwipeBackOverlay enabled={canSwipeBack} onBack={handleGoBack} label="Back" />
         <OfflineIndicator />
       </>
     );
@@ -392,11 +531,7 @@ export default function App() {
         <div className="h-14 px-5 flex items-center justify-between border-b border-white/10">
           <button
             type="button"
-            onClick={() => {
-              setAppMode('showcase');
-              setMobileMenuOpen(false);
-              window.scrollTo({ top: 0, behavior: 'smooth' });
-            }}
+            onClick={handleExitToShowcase}
             className="flex items-center gap-2.5 min-w-0 text-left group"
             title="Return to Apex TVS Showroom Experience"
           >
@@ -610,7 +745,7 @@ export default function App() {
 
         {/* Top Bar */}
         <header className="h-14 bg-white/95 backdrop-blur-sm border-b border-slate-200 px-4 sm:px-6 flex items-center justify-between gap-3 sticky top-0 z-30 no-print">
-          <div className="flex items-center gap-3 min-w-0">
+          <div className="flex items-center gap-2 sm:gap-3 min-w-0">
             <button
               type="button"
               onClick={() => setMobileMenuOpen(true)}
@@ -619,11 +754,21 @@ export default function App() {
             >
               <Menu className="w-4 h-4" />
             </button>
+            <button
+              type="button"
+              onClick={handleGoBack}
+              aria-label="Go back to previous page"
+              title="Go back to previous page (or swipe from screen edge on mobile)"
+              className="inline-flex items-center gap-1 px-2 py-1.5 text-xs font-medium text-slate-700 bg-slate-100/90 hover:bg-slate-200/80 hover:text-slate-900 border border-slate-200/80 rounded-md transition-colors whitespace-nowrap shrink-0"
+            >
+              <ArrowLeft className="w-3.5 h-3.5 shrink-0" />
+              <span className="hidden sm:inline">Back</span>
+            </button>
             <div className="flex items-center gap-2 text-xs sm:text-sm min-w-0">
-              <span className="text-slate-500 whitespace-nowrap shrink-0 hidden sm:inline">
+              <span className="text-slate-500 whitespace-nowrap shrink-0 hidden md:inline">
                 {store.currentUser.role}
               </span>
-              <span className="text-slate-300 hidden sm:inline" aria-hidden="true">/</span>
+              <span className="text-slate-300 hidden md:inline" aria-hidden="true">/</span>
               <h1 className="font-display font-semibold text-slate-900 truncate">
                 {currentTitle}
               </h1>
@@ -636,10 +781,7 @@ export default function App() {
             </span>
             <button
               type="button"
-              onClick={() => {
-                setAppMode('showcase');
-                window.scrollTo({ top: 0, behavior: 'smooth' });
-              }}
+              onClick={handleExitToShowcase}
               className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold text-[#0f1f4b] bg-white border border-slate-300 rounded-md hover:border-[#d91b38] hover:text-[#d91b38] transition-colors whitespace-nowrap shrink-0"
               title="Switch to Customer TVS Showroom Showcase"
             >
@@ -881,6 +1023,7 @@ export default function App() {
         )}
       </Suspense>
 
+      <EdgeSwipeBackOverlay enabled={canSwipeBack} onBack={handleGoBack} label="Back" />
       <OfflineIndicator />
 
       {/* Real-Time Admin Check-In Notification Toast */}
@@ -925,7 +1068,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => {
-                  setActiveTab('attendance');
+                  handleSelectNav('attendance');
                   store.dismissLiveAdminAlert();
                 }}
                 className="px-2.5 py-1 text-xs font-medium text-blue-700 hover:bg-blue-50 rounded-md whitespace-nowrap"

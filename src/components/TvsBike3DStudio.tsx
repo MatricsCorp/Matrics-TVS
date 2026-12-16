@@ -1,23 +1,19 @@
-import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
-  Box,
   ChevronDown,
   ChevronUp,
   Eye,
   EyeOff,
   Image as ImageIcon,
+  RotateCw,
   ZoomIn,
   ZoomOut,
 } from 'lucide-react';
 import { getTvsBikeArtwork } from '../data/tvsBikeMedia';
 import { formatINR } from '../utils/format';
+import { TvsTurntableViewport } from './TvsTurntableViewport';
 
-// Strictly defer Three.js (~1.8 MB) until the user explicitly switches to 360° WebGL mode
-const TvsWebGLViewport = lazy(() =>
-  import('./TvsWebGLViewport').then((m) => ({ default: m.TvsWebGLViewport }))
-);
-
-type StudioViewMode = 'cartoon' | 'webgl';
+type StudioViewMode = 'cartoon' | 'turntable';
 
 export interface TvsBike3DStudioProps {
   selectedModel: string;
@@ -46,8 +42,8 @@ export function TvsBike3DStudio({
     [availableModels, selectedModel]
   );
 
-  // Dual studio mode: lightweight 3D Cartoon Showcase by default, with lazy 360° WebGL Orbit on demand
-  const [viewMode, setViewMode] = useState<StudioViewMode>('cartoon');
+  // Dual studio mode: 360° Multi-Angle Studio Turntable & Interactive Engineering Hotspot View
+  const [viewMode, setViewMode] = useState<StudioViewMode>('turntable');
   const [activeHotspotId, setActiveHotspotId] = useState<string>(artwork.hotspots[0]?.id || '');
   const [showHotspots, setShowHotspots] = useState<boolean>(true);
   const [cartoonZoomed, setCartoonZoomed] = useState<boolean>(false);
@@ -105,72 +101,48 @@ export function TvsBike3DStudio({
     <div
       onPointerMove={handleStagePointerMove}
       onPointerLeave={handleStagePointerLeave}
-      className={`relative w-full h-[540px] sm:h-[600px] lg:h-[640px] rounded-2xl overflow-hidden border select-none transition-colors duration-300 ${
-        isCartoon
-          ? 'border-slate-200/90'
-          : 'bg-[#0b1328] border-slate-800'
-      }`}
-      style={isCartoon ? { backgroundColor: artwork.studioBg } : undefined}
+      className="relative w-full h-[540px] sm:h-[600px] lg:h-[640px] rounded-2xl overflow-hidden border border-slate-200/90 select-none transition-colors duration-300"
+      style={{ backgroundColor: artwork.studioBg }}
     >
       {/* Minimal Top-Left Unboxed Spec Readout */}
-      <div className="pointer-events-none absolute top-5 left-5 sm:top-6 sm:left-6 z-10 max-w-md">
-        <div
-          className={`flex flex-wrap items-center gap-2 text-xs font-medium ${
-            isCartoon ? 'text-slate-600' : 'text-slate-300'
-          }`}
-        >
+      <div className="pointer-events-none absolute top-5 left-5 sm:top-6 sm:left-6 z-20 max-w-md">
+        <div className="flex flex-wrap items-center gap-2 text-xs font-medium text-slate-600">
           <span className="text-[#d91b38] font-semibold">
-            {isCartoon ? '3D Cartoon Studio' : '360° WebGL Orbit'}
+            {isCartoon ? 'Engineering Hotspots' : '360° Studio Turntable'}
           </span>
           <span aria-hidden="true">·</span>
           <span>{activeCatalogMeta?.category || 'TVS 2027'}</span>
           <span aria-hidden="true">·</span>
-          <span
-            className={`font-mono tabular-nums font-semibold ${
-              isCartoon ? 'text-emerald-700' : 'text-emerald-400'
-            }`}
-          >
+          <span className="font-mono tabular-nums font-semibold text-emerald-700">
             {activeCatalogMeta && activeCatalogMeta.inStockCount > 0
               ? `${activeCatalogMeta.inStockCount} VIN Ready`
               : 'Priority Order'}
           </span>
         </div>
-        <h3
-          className={`font-display text-2xl sm:text-3xl font-bold tracking-tight mt-1 ${
-            isCartoon ? 'text-[#0f1f4b]' : 'text-white'
-          }`}
-        >
+        <h3 className="font-display text-2xl sm:text-3xl font-bold tracking-tight mt-1 text-[#0f1f4b]">
           {artwork.model}
         </h3>
-        <div
-          className={`flex flex-wrap items-center gap-x-3 gap-y-1 text-xs mt-1.5 font-mono tabular-nums ${
-            isCartoon ? 'text-slate-600' : 'text-slate-300'
-          }`}
-        >
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs mt-1.5 font-mono tabular-nums text-slate-600">
           <span>{artwork.engineOrMotorLabel}</span>
-          <span aria-hidden="true" className={isCartoon ? 'text-slate-300' : 'text-slate-600'}>
+          <span aria-hidden="true" className="text-slate-300">
             /
           </span>
           <span>{artwork.kerbWeightLabel}</span>
-          <span aria-hidden="true" className={isCartoon ? 'text-slate-300' : 'text-slate-600'}>
+          <span aria-hidden="true" className="text-slate-300">
             /
           </span>
-          <span className={`font-semibold ${isCartoon ? 'text-[#0f1f4b]' : 'text-white'}`}>
+          <span className="font-semibold text-[#0f1f4b]">
             {activeCatalogMeta ? formatINR(activeCatalogMeta.price) : ''}
           </span>
         </div>
       </div>
 
       {/* Minimal Top-Right Quick Action Pair */}
-      <div className="absolute top-5 right-5 sm:top-6 sm:right-6 z-10 flex items-center gap-2">
+      <div className="absolute top-5 right-5 sm:top-6 sm:right-6 z-20 flex items-center gap-2">
         <button
           type="button"
           onClick={() => onEstimateEmi(artwork.model)}
-          className={`hidden sm:inline-flex items-center px-3.5 py-2 text-xs font-semibold rounded-lg border transition-colors whitespace-nowrap shrink-0 ${
-            isCartoon
-              ? 'text-[#0f1f4b] bg-white hover:bg-slate-50 border-slate-300'
-              : 'text-slate-100 bg-[#131f3d] hover:bg-[#1b2c54] border-white/15'
-          }`}
+          className="hidden sm:inline-flex items-center px-3.5 py-2 text-xs font-semibold rounded-lg border transition-colors whitespace-nowrap shrink-0 text-[#0f1f4b] bg-white hover:bg-slate-50 border-slate-300"
         >
           Estimate EMI
         </button>
@@ -297,15 +269,15 @@ export function TvsBike3DStudio({
                       className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 bg-[#0f1f4b] text-white"
                     >
                       <ImageIcon className="w-3.5 h-3.5" />
-                      3D Cartoon
+                      Hotspots
                     </button>
                     <button
                       type="button"
-                      onClick={() => setViewMode('webgl')}
+                      onClick={() => setViewMode('turntable')}
                       className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 text-slate-600 hover:text-[#0f1f4b]"
                     >
-                      <Box className="w-3.5 h-3.5" />
-                      360° WebGL
+                      <RotateCw className="w-3.5 h-3.5" />
+                      360° Studio
                     </button>
                   </div>
                 </div>
@@ -397,36 +369,15 @@ export function TvsBike3DStudio({
           </div>
         </>
       ) : (
-        /* VIEW 2: LAZY-LOADED THREE.JS 360° WEBGL VIEWPORT */
-        <Suspense
-          fallback={
-            <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#0b1328] text-white p-8 text-center">
-              <div className="w-8 h-8 rounded-full border-2 border-white/20 border-t-[#d91b38] animate-spin mb-3" />
-              <div className="font-display text-base font-semibold">
-                Initializing 360° WebGL Studio
-              </div>
-              <p className="text-xs text-slate-400 mt-1">
-                Loading real-time PBR materials &amp; exploded chassis engine for {artwork.model}...
-              </p>
-              <button
-                type="button"
-                onClick={() => setViewMode('cartoon')}
-                className="mt-4 px-3 py-1.5 text-xs font-medium text-slate-200 bg-white/10 hover:bg-white/15 rounded-md"
-              >
-                Back to 3D Cartoon
-              </button>
-            </div>
-          }
-        >
-          <TvsWebGLViewport
-            selectedModel={selectedModel}
-            onSelectModel={onSelectModel}
-            availableModels={availableModels}
-            dockCollapsed={dockCollapsed}
-            onToggleDock={() => setDockCollapsed((c) => !c)}
-            onSwitchToCartoon={() => setViewMode('cartoon')}
-          />
-        </Suspense>
+        /* VIEW 2: MULTI-ANGLE 360° STUDIO TURNTABLE (Real-Look Matched Angles, Zero WebGL Overhead) */
+        <TvsTurntableViewport
+          selectedModel={selectedModel}
+          onSelectModel={onSelectModel}
+          availableModels={availableModels}
+          dockCollapsed={dockCollapsed}
+          onToggleDock={() => setDockCollapsed((c) => !c)}
+          onSwitchToCartoon={() => setViewMode('cartoon')}
+        />
       )}
     </div>
   );

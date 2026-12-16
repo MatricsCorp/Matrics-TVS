@@ -3,6 +3,7 @@ import { ShieldCheck } from 'lucide-react';
 import { ErpStore } from '../store/erpStore';
 import { WarrantyClaim } from '../types/erp';
 import { formatINR, formatPct } from '../utils/format';
+import { useBackDismiss, useHistorySubTab } from '../utils/navigationHistory';
 
 interface WarrantyModuleProps {
   store: ErpStore;
@@ -12,11 +13,13 @@ type SubTab = 'warranty' | 'free_service' | 'gst_matrix' | 'amc_recall';
 
 export function WarrantyModule({ store }: WarrantyModuleProps) {
   const { state, financials } = store;
-  const [subTab, setSubTab] = useState<SubTab>('warranty');
+  const [subTab, setSubTab] = useHistorySubTab<SubTab>('warranty', 'warranty');
   const [claimStatusFilter, setClaimStatusFilter] = useState<string>('All');
   const [adjudicating, setAdjudicating] = useState<WarrantyClaim | null>(null);
   const [approvedInput, setApprovedInput] = useState(0);
   const [rejectReason, setRejectReason] = useState('');
+
+  useBackDismiss(Boolean(adjudicating), () => setAdjudicating(null), 'warranty-adjudicate');
 
   const filteredClaims = state.warrantyClaims.filter((wc) =>
     claimStatusFilter === 'All' ? true : wc.status === claimStatusFilter

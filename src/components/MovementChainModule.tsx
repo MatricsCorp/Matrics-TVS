@@ -15,6 +15,7 @@ import { ErpStore } from '../store/erpStore';
 import { MovementStream, UserRole } from '../types/erp';
 import { getMinutesElapsed } from '../utils/erpHelpers';
 import { formatINR } from '../utils/format';
+import { useHistorySubTab } from '../utils/navigationHistory';
 import { ActiveDocument } from './DocumentModal';
 import { ServiceGatePassPanel } from './Ops3sPanels';
 
@@ -111,7 +112,7 @@ const HANDOFF_PRESETS: {
 
 export function MovementChainModule({ store, onOpenDocument }: MovementChainModuleProps) {
   const { state, currentUser, currentPermissions } = store;
-  const [tab, setTab] = useState<ChainTab>('inbox');
+  const [tab, setTab] = useHistorySubTab<ChainTab>('movements', 'inbox');
   const [streamFilter, setStreamFilter] = useState<'All' | MovementStream>('All');
   const [search, setSearch] = useState('');
   const [sopStream, setSopStream] = useState<'Showroom Sales' | 'Service Workshop'>('Showroom Sales');

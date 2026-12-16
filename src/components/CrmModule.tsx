@@ -3,6 +3,7 @@ import { BellRing, Search, Users } from 'lucide-react';
 import { evaluateDeliveredVehicles } from '../store/crmReminderActions';
 import { ErpStore } from '../store/erpStore';
 import { formatINR } from '../utils/format';
+import { useHistorySubTab } from '../utils/navigationHistory';
 import { CrmServiceRemindersPanel } from './CrmServiceRemindersPanel';
 
 interface CrmModuleProps {
@@ -11,7 +12,7 @@ interface CrmModuleProps {
 
 export function CrmModule({ store }: CrmModuleProps) {
   const { state } = store;
-  const [activeTab, setActiveTab] = useState<'reminders' | 'directory'>('reminders');
+  const [activeTab, setActiveTab] = useHistorySubTab<'reminders' | 'directory'>('crm', 'reminders');
   const [focusVin, setFocusVin] = useState<string | null>(null);
   const [search, setSearch] = useState('');
   const [selectedCustId, setSelectedCustId] = useState(state.customers[0]?.id || '');

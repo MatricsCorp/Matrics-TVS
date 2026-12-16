@@ -3,6 +3,7 @@ import { FileText, Plus, Search } from 'lucide-react';
 import { SALESPERSONS, TVS_MODELS_CATALOG } from '../data/seedData';
 import { ErpStore } from '../store/erpStore';
 import { daysBetween, formatINR } from '../utils/format';
+import { useBackDismiss, useHistorySubTab } from '../utils/navigationHistory';
 import { ActiveDocument } from './DocumentModal';
 import { TestDriveRegisterPanel, VinPdiChecklistPanel } from './Ops3sPanels';
 import { TransportDamagePanel } from './ShowroomOpsExtras';
@@ -16,7 +17,7 @@ type ShowroomTab = 'stock' | 'bookings' | 'sales' | 'pipeline' | 'test_drive' | 
 
 export function ShowroomModule({ store, onOpenDocument }: ShowroomModuleProps) {
   const { state } = store;
-  const [activeTab, setActiveTab] = useState<ShowroomTab>('stock');
+  const [activeTab, setActiveTab] = useHistorySubTab<ShowroomTab>('showroom', 'stock');
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<string>('All');
 
@@ -24,6 +25,10 @@ export function ShowroomModule({ store, onOpenDocument }: ShowroomModuleProps) {
   const [showProcureModal, setShowProcureModal] = useState(false);
   const [showBookingModal, setShowBookingModal] = useState(false);
   const [showSaleModal, setShowSaleModal] = useState(false);
+
+  useBackDismiss(showProcureModal, () => setShowProcureModal(false), 'showroom-procure');
+  useBackDismiss(showBookingModal, () => setShowBookingModal(false), 'showroom-booking');
+  useBackDismiss(showSaleModal, () => setShowSaleModal(false), 'showroom-sale');
 
   // Procure Vehicle form
   const [pCatalogIdx, setPCatalogIdx] = useState(0);

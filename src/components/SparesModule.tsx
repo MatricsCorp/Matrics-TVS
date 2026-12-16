@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { FileText, Plus, Search } from 'lucide-react';
 import { ErpStore } from '../store/erpStore';
 import { daysBetween, formatINR } from '../utils/format';
+import { useBackDismiss, useHistorySubTab } from '../utils/navigationHistory';
 import { ActiveDocument } from './DocumentModal';
 import { PhysicalStockAuditPanel } from './Ops3sPanels';
 
@@ -14,11 +15,14 @@ type SparesTab = 'inventory' | 'po_grn' | 'vouchers' | 'movements' | 'otc' | 'st
 
 export function SparesModule({ store, onOpenDocument }: SparesModuleProps) {
   const { state } = store;
-  const [tab, setTab] = useState<SparesTab>('inventory');
+  const [tab, setTab] = useHistorySubTab<SparesTab>('spares', 'inventory');
   const [search, setSearch] = useState('');
   const [ageingFilter, setAgeingFilter] = useState<'all' | 'reorder' | 'slow' | 'fast'>('all');
   const [showPurchaseModal, setShowPurchaseModal] = useState(false);
   const [showOtcModal, setShowOtcModal] = useState(false);
+
+  useBackDismiss(showPurchaseModal, () => setShowPurchaseModal(false), 'spares-purchase');
+  useBackDismiss(showOtcModal, () => setShowOtcModal(false), 'spares-otc');
 
   // Purchase Parts form
   const [pPartNum, setPPartNum] = useState(state.spareParts[0]?.partNumber || '');

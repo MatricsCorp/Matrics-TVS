@@ -18,6 +18,7 @@ import { getEffectiveUserRoles, ROLE_PERMISSION_MATRIX } from '../data/rbacData'
 import { ErpStore } from '../store/erpStore';
 import { ApprovalType, DealershipTenant, UserRecord, UserRole } from '../types/erp';
 import { formatINR } from '../utils/format';
+import { useBackDismiss, useHistorySubTab } from '../utils/navigationHistory';
 import { getDeviceFingerprintSummary, hashStaffPin, isValidPinFormat } from '../utils/pinAuth';
 
 interface UsersRbacModuleProps {
@@ -40,7 +41,8 @@ const APPROVAL_TYPES: ApprovalType[] = [
 
 export function UsersRbacModule({ store }: UsersRbacModuleProps) {
   const { state, currentUser, currentPermissions, activeTenant } = store;
-  const [tab, setTab] = useState<RbacTab>(
+  const [tab, setTab] = useHistorySubTab<RbacTab>(
+    'users_rbac',
     currentUser.role === 'Super Administrator' ? 'tenants' : 'directory'
   );
   const [search, setSearch] = useState('');
@@ -51,6 +53,10 @@ export function UsersRbacModule({ store }: UsersRbacModuleProps) {
   const [showAddUser, setShowAddUser] = useState(false);
   const [showAddApproval, setShowAddApproval] = useState(false);
   const [showAddTenant, setShowAddTenant] = useState(false);
+
+  useBackDismiss(showAddUser, () => setShowAddUser(false), 'rbac-add-user');
+  useBackDismiss(showAddApproval, () => setShowAddApproval(false), 'rbac-add-approval');
+  useBackDismiss(showAddTenant, () => setShowAddTenant(false), 'rbac-add-tenant');
 
   // Add Employee form
   const [uName, setUName] = useState('');

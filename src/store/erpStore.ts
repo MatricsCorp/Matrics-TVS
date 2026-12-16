@@ -596,21 +596,32 @@ export function useErpStore() {
   // Cross-tab BroadcastChannel listener for instant real-time Admin alerts across local browser tabs
   useEffect(() => {
     if (typeof BroadcastChannel === 'undefined') return;
-    const ch = new BroadcastChannel(ATTENDANCE_BROADCAST_CHANNEL);
-    ch.onmessage = (ev: MessageEvent<{ type?: string; alert?: AdminAttendanceAlert }>) => {
-      const incomingAlert = ev.data?.alert;
-      if (ev.data?.type === 'ATTENDANCE_ALERT' && incomingAlert) {
-        setState((prev) => {
-          if (prev.adminAttendanceAlerts.some((a) => a.id === incomingAlert.id)) return prev;
-          return {
-            ...prev,
-            adminAttendanceAlerts: [incomingAlert, ...prev.adminAttendanceAlerts].slice(0, 80),
-          };
-        });
-        handleIncomingAdminAlert(incomingAlert);
+    let ch: BroadcastChannel | null = null;
+    try {
+      ch = new BroadcastChannel(ATTENDANCE_BROADCAST_CHANNEL);
+      ch.onmessage = (ev: MessageEvent<{ type?: string; alert?: AdminAttendanceAlert }>) => {
+        const incomingAlert = ev.data?.alert;
+        if (ev.data?.type === 'ATTENDANCE_ALERT' && incomingAlert) {
+          setState((prev) => {
+            if (prev.adminAttendanceAlerts.some((a) => a.id === incomingAlert.id)) return prev;
+            return {
+              ...prev,
+              adminAttendanceAlerts: [incomingAlert, ...prev.adminAttendanceAlerts].slice(0, 80),
+            };
+          });
+          handleIncomingAdminAlert(incomingAlert);
+        }
+      };
+    } catch {
+      return;
+    }
+    return () => {
+      try {
+        ch?.close();
+      } catch {
+        // Ignore close error
       }
     };
-    return () => ch.close();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 

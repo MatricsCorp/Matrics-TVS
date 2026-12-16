@@ -7,6 +7,15 @@ export interface BikeFeatureHotspot {
   detail: string;
 }
 
+export interface TurntableFrame {
+  id: string;
+  angleDeg: number;
+  label: string;
+  shortLabel: string;
+  src: string;
+  mirrorX?: boolean;
+}
+
 export interface TvsBikeArtworkEntry {
   model: string;
   imageSrc: string;
@@ -17,12 +26,28 @@ export interface TvsBikeArtworkEntry {
   wheelbaseLabel: string;
   tagline: string;
   hotspots: BikeFeatureHotspot[];
+  turntableFrames: TurntableFrame[];
+}
+
+function buildEightAngleRing(slug: string, heroSrc: string): TurntableFrame[] {
+  const base = `/assets/bikes/turntable/${slug}`;
+  return [
+    { id: 'front', angleDeg: 0, label: 'Front Head-On', shortLabel: 'Front', src: `${base}_000_front.webp` },
+    { id: 'front-right', angleDeg: 45, label: 'Front 3/4', shortLabel: '3/4 Front', src: heroSrc },
+    { id: 'right-side', angleDeg: 90, label: 'Right Side Profile', shortLabel: 'Side', src: `${base}_090_side.webp` },
+    { id: 'rear-right', angleDeg: 135, label: 'Rear 3/4 Exhaust', shortLabel: 'Rear 3/4', src: `${base}_135_rear34.webp` },
+    { id: 'rear', angleDeg: 180, label: 'Rear Tail View', shortLabel: 'Rear', src: `${base}_180_rear.webp` },
+    { id: 'rear-left', angleDeg: 225, label: 'Rear Left 3/4', shortLabel: 'Rear L', src: `${base}_135_rear34.webp`, mirrorX: true },
+    { id: 'left-side', angleDeg: 270, label: 'Left Side Profile', shortLabel: 'Left', src: `${base}_090_side.webp`, mirrorX: true },
+    { id: 'front-left', angleDeg: 315, label: 'Front Left 3/4', shortLabel: 'Front L', src: heroSrc, mirrorX: true },
+  ];
 }
 
 export const TVS_BIKE_ARTWORK: Record<string, TvsBikeArtworkEntry> = {
   'TVS Apache RTR 160': {
     model: 'TVS Apache RTR 160',
     imageSrc: '/assets/bikes/tvs_apache_rtr160.webp',
+    turntableFrames: buildEightAngleRing('apache_rtr160', '/assets/bikes/tvs_apache_rtr160.webp'),
     studioBg: '#f0efed',
     defaultDisplayColour: 'Racing Red',
     engineOrMotorLabel: '159.7 cc Oil-Cooled 4V',
@@ -67,6 +92,7 @@ export const TVS_BIKE_ARTWORK: Record<string, TvsBikeArtworkEntry> = {
   'TVS Raider 125': {
     model: 'TVS Raider 125',
     imageSrc: '/assets/bikes/tvs_raider_125.webp',
+    turntableFrames: buildEightAngleRing('raider_125', '/assets/bikes/tvs_raider_125.webp'),
     studioBg: '#ececed',
     defaultDisplayColour: 'Fiery Yellow',
     engineOrMotorLabel: '124.8 cc Air & Oil-Cooled 3V',
@@ -111,6 +137,7 @@ export const TVS_BIKE_ARTWORK: Record<string, TvsBikeArtworkEntry> = {
   'TVS Jupiter': {
     model: 'TVS Jupiter',
     imageSrc: '/assets/bikes/tvs_jupiter.webp',
+    turntableFrames: buildEightAngleRing('jupiter', '/assets/bikes/tvs_jupiter.webp'),
     studioBg: '#f6f5f2',
     defaultDisplayColour: 'Dawn Blue',
     engineOrMotorLabel: '113.3 cc iGO Assist',
@@ -155,6 +182,7 @@ export const TVS_BIKE_ARTWORK: Record<string, TvsBikeArtworkEntry> = {
   'TVS NTorq 125': {
     model: 'TVS NTorq 125',
     imageSrc: '/assets/bikes/tvs_ntorq_125.webp',
+    turntableFrames: buildEightAngleRing('ntorq_125', '/assets/bikes/tvs_ntorq_125.webp'),
     studioBg: '#f4f2ee',
     defaultDisplayColour: 'Race Red Black',
     engineOrMotorLabel: '124.8 cc RT-Fi RaceXP',
@@ -199,6 +227,7 @@ export const TVS_BIKE_ARTWORK: Record<string, TvsBikeArtworkEntry> = {
   'TVS iQube S': {
     model: 'TVS iQube S',
     imageSrc: '/assets/bikes/tvs_iqube_s.webp',
+    turntableFrames: buildEightAngleRing('iqube_s', '/assets/bikes/tvs_iqube_s.webp'),
     studioBg: '#f2f2f1',
     defaultDisplayColour: 'Pearl White EV',
     engineOrMotorLabel: '4.4 kW Hub BLDC · 3.4 kWh IP67',
@@ -243,6 +272,7 @@ export const TVS_BIKE_ARTWORK: Record<string, TvsBikeArtworkEntry> = {
   'TVS StaR City+': {
     model: 'TVS StaR City+',
     imageSrc: '/assets/bikes/tvs_starcity_plus.webp',
+    turntableFrames: buildEightAngleRing('starcity_plus', '/assets/bikes/tvs_starcity_plus.webp'),
     studioBg: '#f2f7fb',
     defaultDisplayColour: 'Black Blue',
     engineOrMotorLabel: '109.7 cc ET-Fi Eco-Thrust',
@@ -287,6 +317,10 @@ export const TVS_BIKE_ARTWORK: Record<string, TvsBikeArtworkEntry> = {
   'TVS XL100': {
     model: 'TVS XL100',
     imageSrc: '/assets/bikes/tvs_xl100.webp',
+    turntableFrames: [
+      { id: 'front-right', angleDeg: 45, label: 'Right 3/4 Utility View', shortLabel: 'Right 3/4', src: '/assets/bikes/tvs_xl100.webp' },
+      { id: 'front-left', angleDeg: 315, label: 'Left 3/4 Utility View', shortLabel: 'Left 3/4', src: '/assets/bikes/tvs_xl100.webp', mirrorX: true },
+    ],
     studioBg: '#f1f4fb',
     defaultDisplayColour: 'Mineral Purple',
     engineOrMotorLabel: '99.7 cc ET-Fi Heavy Duty',

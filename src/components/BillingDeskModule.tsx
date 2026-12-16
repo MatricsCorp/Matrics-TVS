@@ -13,6 +13,7 @@ import { TVS_MODELS_CATALOG } from '../data/seedData';
 import { ErpStore } from '../store/erpStore';
 import { GstWarrantyScenario, NavSection } from '../types/erp';
 import { formatINR } from '../utils/format';
+import { useHistorySubTab } from '../utils/navigationHistory';
 import { ActiveDocument } from './DocumentModal';
 
 interface BillingDeskModuleProps {
@@ -32,7 +33,7 @@ export function BillingDeskModule({
   const isReadOnly = currentPermissions.isReadOnly;
   const isCashierOnly = currentUser.role === 'Cashier';
 
-  const [tab, setTab] = useState<BillingTab>(isCashierOnly ? 'counter' : 'queue');
+  const [tab, setTab] = useHistorySubTab<BillingTab>('billing', isCashierOnly ? 'counter' : 'queue');
   const [search, setSearch] = useState('');
 
   // Quick Workshop Billing mode

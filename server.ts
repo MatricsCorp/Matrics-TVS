@@ -4,7 +4,7 @@ import http from 'http';
 import express, { type Request, type Response } from 'express';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import { GoogleGenAI, type Content, type GenerateContentResponse } from '@google/genai';
+import type { Content, GenerateContentResponse, GoogleGenAI } from '@google/genai';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -147,14 +147,15 @@ function isTrustedSameOrigin(req: Request): boolean {
   }
 }
 
-function getGeminiClient(): GoogleGenAI {
+async function getGeminiClient(): Promise<GoogleGenAI> {
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey || apiKey === 'MY_GEMINI_API_KEY') {
     throw new Error(
       'GEMINI_API_KEY is not configured. Please add your Gemini API key in Settings > Secrets.'
     );
   }
-  return new GoogleGenAI({
+  const { GoogleGenAI: GoogleGenAICtor } = await import('@google/genai');
+  return new GoogleGenAICtor({
     apiKey,
     httpOptions: {
       headers: {
@@ -568,7 +569,7 @@ async function startServer() {
 
     let ai: GoogleGenAI;
     try {
-      ai = getGeminiClient();
+      ai = await getGeminiClient();
     } catch (err) {
       const mapped = extractGeminiError(err);
       res.status(mapped.status).json({ error: mapped.message });
@@ -632,8 +633,8 @@ async function startServer() {
         createViteServer({
           server: {
             middlewareMode: true,
-            hmr: !hmrDisabled,
-            ws: hmrDisabled ? false : { server: httpServer },
+            hmr: hmrDisabled ? false : { server: httpServer },
+            ws: hmrDisabled ? false : undefined,
           },
           appType: 'spa',
         })
@@ -648,6 +649,9 @@ async function startServer() {
     });
 
     app.use(async (req, res, next) => {
+      if (req.path === '/' || req.path.endsWith('.html')) {
+        res.setHeader('Cache-Control', 'no-store');
+      }
       if (viteMiddleware) {
         viteMiddleware(req, res, next);
         return;

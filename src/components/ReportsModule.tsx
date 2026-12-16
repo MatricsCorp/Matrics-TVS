@@ -1,8 +1,8 @@
-import { useState } from 'react';
 import { Download } from 'lucide-react';
 import { ErpStore } from '../store/erpStore';
 import { buildGstr1Json, buildGstr3bJson, downloadTextFile } from '../utils/exportUtils';
 import { daysBetween, exportToCsv, formatINR, formatPct } from '../utils/format';
+import { useHistorySubTab } from '../utils/navigationHistory';
 
 interface ReportsModuleProps {
   store: ErpStore;
@@ -31,7 +31,7 @@ const CATEGORIES: { id: ReportCategory; label: string }[] = [
 
 export function ReportsModule({ store }: ReportsModuleProps) {
   const { state, financials, ledger } = store;
-  const [cat, setCat] = useState<ReportCategory>('H_management');
+  const [cat, setCat] = useHistorySubTab<ReportCategory>('reports', 'H_management');
 
   const closedJobs = state.jobCards.filter((j) => j.stage === 'Billed & Delivered');
   const avgRepairOrder =

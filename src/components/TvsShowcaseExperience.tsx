@@ -1,4 +1,4 @@
-import { lazy, Suspense, useMemo, useRef, useState } from 'react';
+import { Suspense, useMemo, useRef, useState } from 'react';
 import { motion, useScroll, useSpring, useTransform } from 'motion/react';
 import {
   ArrowRight,
@@ -25,8 +25,10 @@ import { getTvsBikeArtwork } from '../data/tvsBikeMedia';
 import { ErpStore } from '../store/erpStore';
 import { NavSection } from '../types/erp';
 import { formatINR } from '../utils/format';
+import { lazyWithRetry } from '../utils/lazyWithRetry';
+import { useBackDismiss } from '../utils/navigationHistory';
 
-const TvsBike3DStudio = lazy(() =>
+const TvsBike3DStudio = lazyWithRetry(() =>
   import('./TvsBike3DStudio').then((m) => ({ default: m.TvsBike3DStudio }))
 );
 
@@ -348,6 +350,7 @@ export function TvsShowcaseExperience({ store, onEnterErp }: TvsShowcaseExperien
 
   // Interactive UI states
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  useBackDismiss(mobileNavOpen, () => setMobileNavOpen(false), 'showcase-mobile-nav');
   const [selectedCategory, setSelectedCategory] = useState<VehicleCategory>('All');
   const [selected3DModel, setSelected3DModel] = useState<string>(TVS_MODELS_CATALOG[1].model);
   const [failedThumbModels, setFailedThumbModels] = useState<Record<string, boolean>>({});
@@ -868,7 +871,7 @@ export function TvsShowcaseExperience({ store, onEnterErp }: TvsShowcaseExperien
                 Precision Machines for Every Indian Road
               </h2>
               <p className="text-sm sm:text-base text-slate-600">
-                Explore model-accurate 3D cartoon studio renders with interactive engineering callouts, or switch into 360° WebGL orbit to inspect clearcoat finishes and exploded chassis assemblies.
+                Spin each model through a matched multi-angle 360° studio turntable with drag, auto-spin, and zoom controls, or switch to Hotspots to inspect interactive engineering callouts.
               </p>
             </div>
 
@@ -891,14 +894,14 @@ export function TvsShowcaseExperience({ store, onEnterErp }: TvsShowcaseExperien
             </div>
           </div>
 
-          {/* Flagship Interactive 3D Cartoon Studio & 360° WebGL Turntable (lazy-loaded) */}
+          {/* Flagship Interactive Multi-Angle 360° Studio Turntable & Hotspots Viewer */}
           <div id="studio-3d" className="mb-10 scroll-mt-20">
             <Suspense
               fallback={
                 <div className="w-full h-[540px] sm:h-[600px] lg:h-[640px] rounded-2xl bg-[#f3f5f8] border border-slate-200 flex flex-col items-center justify-center text-[#0f1f4b] p-6">
-                  <div className="font-display text-lg font-bold">Loading TVS 3D Studio</div>
+                  <div className="font-display text-lg font-bold">Loading TVS 360° Studio</div>
                   <p className="text-xs text-slate-500 mt-1">
-                    Preparing model-accurate 3D cartoon artwork and showroom controls...
+                    Preparing multi-angle studio turntable and showroom controls...
                   </p>
                 </div>
               }

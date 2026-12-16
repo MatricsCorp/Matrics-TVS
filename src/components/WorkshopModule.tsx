@@ -9,6 +9,7 @@ import {
   JobStage,
 } from '../types/erp';
 import { formatINR } from '../utils/format';
+import { useBackDismiss, useHistorySubTab } from '../utils/navigationHistory';
 import { ActiveDocument } from './DocumentModal';
 import { WorkshopOpsExtras } from './WorkshopOpsExtras';
 
@@ -48,9 +49,11 @@ const GST_SCENARIOS: GstWarrantyScenario[] = [
 
 export function WorkshopModule({ store, onOpenDocument }: WorkshopModuleProps) {
   const { state } = store;
-  const [selectedJcId, setSelectedJcId] = useState<string>(state.jobCards[0]?.id || '');
+  const [selectedJcId, setSelectedJcId] = useHistorySubTab<string>('workshop', state.jobCards[0]?.id || '');
   const [stageFilter, setStageFilter] = useState<string>('All');
   const [showNewModal, setShowNewModal] = useState(false);
+
+  useBackDismiss(showNewModal, () => setShowNewModal(false), 'workshop-new-job');
 
   // New Job Card form
   const serviceableVehicles = state.vehicles.filter((v) => v.status === 'Delivered' || v.status === 'Demo');

@@ -28,6 +28,7 @@ import {
   downloadTextFile,
   parseBiometricAttendanceCsv,
 } from '../utils/importExportEngine';
+import { useHistorySubTab } from '../utils/navigationHistory';
 import { AttendanceGeoMap } from './AttendanceGeoMap';
 
 interface AttendanceModuleProps {
@@ -44,7 +45,7 @@ export function AttendanceModule({ store }: AttendanceModuleProps) {
     currentUser.role
   );
 
-  const [activeTab, setActiveTab] = useState<AttendanceTab>('log');
+  const [activeTab, setActiveTab] = useHistorySubTab<AttendanceTab>('attendance', 'log');
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
 
   // GPS state & explicit end-user location consent
