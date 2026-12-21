@@ -1,9 +1,7 @@
 import type { Dispatch, SetStateAction } from 'react';
 import type { User } from 'firebase/auth';
-import {
-  acknowledgeCloudAttendanceEvent,
-  publishCloudAttendanceEvent,
-} from '../services/firestoreSync';
+
+const loadFirestoreSync = () => import('../services/firestoreSync');
 import {
   AdminAttendanceAlert,
   AttendancePunch,
@@ -145,7 +143,9 @@ export function createAttendanceActions({
     }
     // Publish directly to Firestore subcollection for true multi-device real-time admin alerts
     if (authUser && cloudTenantId && cloudReady) {
-      void publishCloudAttendanceEvent(authUser, cloudTenantId, alert).catch(() => {
+      void loadFirestoreSync()
+        .then((sync) => sync.publishCloudAttendanceEvent(authUser, cloudTenantId, alert))
+        .catch(() => {
         // Structured logger in handleFirestoreError handles telemetry
       });
     }
@@ -389,7 +389,9 @@ export function createAttendanceActions({
     }));
 
     if (authUser && cloudTenantId && cloudReady) {
-      void acknowledgeCloudAttendanceEvent(cloudTenantId, alertId, currentUser.fullName);
+      void loadFirestoreSync()
+        .then((sync) => sync.acknowledgeCloudAttendanceEvent(cloudTenantId, alertId, currentUser.fullName))
+        .catch(() => {});
     }
   };
 
@@ -414,7 +416,9 @@ export function createAttendanceActions({
 
     if (authUser && cloudTenantId && cloudReady) {
       unacked.forEach((a) => {
-        void acknowledgeCloudAttendanceEvent(cloudTenantId, a.id, currentUser.fullName);
+        void loadFirestoreSync()
+          .then((sync) => sync.acknowledgeCloudAttendanceEvent(cloudTenantId, a.id, currentUser.fullName))
+          .catch(() => {});
       });
     }
     notify('success', `Acknowledged ${unacked.length} attendance alert(s).`);

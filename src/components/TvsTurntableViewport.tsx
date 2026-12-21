@@ -72,20 +72,28 @@ export function TvsTurntableViewport({
     startIdx: defaultIdx,
   });
 
-  // Reset cleanly on model change and eagerly preload all unique angle images
+  // Reset cleanly on model change and preload sibling angle images after active frame paints
   useEffect(() => {
     const nextArtwork = getTvsBikeArtwork(selectedModel);
     const nextFrames = nextArtwork.turntableFrames;
-    setFrameIdx(nextFrames.length >= 8 ? 1 : 0);
+    const heroIdx = nextFrames.length >= 8 ? 1 : 0;
+    setFrameIdx(heroIdx);
     setZoomed(false);
     setAutoSpin(false);
 
-    const uniqueUrls = Array.from(new Set(nextFrames.map((f) => f.src)));
-    uniqueUrls.forEach((url) => {
-      const img = new Image();
-      img.referrerPolicy = 'no-referrer';
-      img.src = url;
-    });
+    const activeSrc = nextFrames[heroIdx]?.src;
+    const timer = window.setTimeout(() => {
+      const uniqueUrls = Array.from(new Set(nextFrames.map((f) => f.src))).filter(
+        (url) => url !== activeSrc
+      );
+      uniqueUrls.forEach((url) => {
+        const img = new Image();
+        img.decoding = 'async';
+        img.referrerPolicy = 'no-referrer';
+        img.src = url;
+      });
+    }, 120);
+    return () => window.clearTimeout(timer);
   }, [selectedModel]);
 
   // Smooth auto-spin turntable timer
@@ -230,6 +238,7 @@ export function TvsTurntableViewport({
                 key={`${artwork.model}-${frame.id}`}
                 src={frame.src}
                 alt={`${artwork.model} — ${frame.label} (${frame.angleDeg}°)`}
+                fetchPriority={isActive ? 'high' : 'low'}
                 decoding="async"
                 draggable={false}
                 referrerPolicy="no-referrer"

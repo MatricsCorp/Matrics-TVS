@@ -1,19 +1,9 @@
-import { initializeApp } from 'firebase/app';
-import {
-  getAuth,
-  GoogleAuthProvider,
-  signInWithPopup,
-  signOut as firebaseSignOut,
-  type User,
-} from 'firebase/auth';
 import { doc, getDocFromServer, getFirestore } from 'firebase/firestore';
 import firebaseConfig from '../firebase-applet-config.json';
+import { app, auth, googleProvider, signInWithGoogle, signOutGoogle } from './firebaseAuth';
 
-const app = initializeApp(firebaseConfig);
+export { app, auth, googleProvider, signInWithGoogle, signOutGoogle };
 export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
-export const auth = getAuth(app);
-export const googleProvider = new GoogleAuthProvider();
-googleProvider.setCustomParameters({ prompt: 'select_account' });
 
 export enum OperationType {
   CREATE = 'create',
@@ -67,7 +57,11 @@ export function handleFirestoreError(
   throw new Error(JSON.stringify(errInfo));
 }
 
-async function testConnection() {
+let connectionTested = false;
+
+export async function testFirestoreConnection(): Promise<void> {
+  if (connectionTested) return;
+  connectionTested = true;
   try {
     await getDocFromServer(doc(db, 'test', 'connection'));
   } catch (error) {
@@ -75,15 +69,4 @@ async function testConnection() {
       console.error('Please check your Firebase configuration.');
     }
   }
-}
-
-void testConnection();
-
-export async function signInWithGoogle(): Promise<User> {
-  const result = await signInWithPopup(auth, googleProvider);
-  return result.user;
-}
-
-export async function signOutGoogle(): Promise<void> {
-  await firebaseSignOut(auth);
 }

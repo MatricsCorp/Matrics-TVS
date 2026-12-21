@@ -1,4 +1,4 @@
-import { onAuthStateChanged, type User } from 'firebase/auth';
+import type { User } from 'firebase/auth';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   computeEffectivePermissions,
@@ -6,15 +6,25 @@ import {
   SHARED_LOGIN_BLOCKLIST,
 } from '../data/rbacData';
 import { ACCOUNT_MAP, CHART_OF_ACCOUNTS, createSeedState } from '../data/seedData';
-import { auth, signInWithGoogle, signOutGoogle } from '../firebase';
-import {
-  appendCloudAuditEvent,
-  bootstrapAndLoadCloudState,
-  mergeNormalizedRecordsIntoState,
-  persistChangedRecords,
-  subscribeToAttendanceEvents,
-  subscribeToCloudRecords,
-} from '../services/firestoreSync';
+
+type FirestoreSyncModule = typeof import('../services/firestoreSync');
+type FirebaseAuthModule = typeof import('../firebaseAuth');
+
+let firestoreSyncPromise: Promise<FirestoreSyncModule> | null = null;
+function loadFirestoreSync(): Promise<FirestoreSyncModule> {
+  if (!firestoreSyncPromise) {
+    firestoreSyncPromise = import('../services/firestoreSync');
+  }
+  return firestoreSyncPromise;
+}
+
+let firebaseAuthPromise: Promise<FirebaseAuthModule> | null = null;
+function loadFirebaseAuth(): Promise<FirebaseAuthModule> {
+  if (!firebaseAuthPromise) {
+    firebaseAuthPromise = import('../firebaseAuth');
+  }
+  return firebaseAuthPromise;
+}
 import {
   AdminAttendanceAlert,
   AiChatThread,
@@ -442,9 +452,14 @@ export function useErpStore() {
     }
   };
 
-  // Persist locally (debounced & compacted to protect main-thread responsiveness and 5 MB quota)
+  // Persist locally during idle time (debounced & compacted to protect INP/main-thread responsiveness and 5 MB quota)
   useEffect(() => {
-    const timer = window.setTimeout(() => {
+    let idleId: number | null = null;
+    const win = window as Window & {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+      cancelIdleCallback?: (id: number) => void;
+    };
+    const writeSnapshot = () => {
       try {
         const compactState: ErpState = {
           ...state,
@@ -466,8 +481,20 @@ export function useErpStore() {
       } catch {
         // Ignore storage quota errors gracefully
       }
-    }, 450);
-    return () => window.clearTimeout(timer);
+    };
+    const timer = window.setTimeout(() => {
+      if (typeof win.requestIdleCallback === 'function') {
+        idleId = win.requestIdleCallback(writeSnapshot, { timeout: 1500 });
+      } else {
+        writeSnapshot();
+      }
+    }, 700);
+    return () => {
+      window.clearTimeout(timer);
+      if (idleId !== null && typeof win.cancelIdleCallback === 'function') {
+        win.cancelIdleCallback(idleId);
+      }
+    };
   }, [state]);
 
   // Automated CRM Service-Due Trigger: watches delivered vehicles & policy thresholds
@@ -495,101 +522,162 @@ export function useErpStore() {
     });
   }, [serviceTriggerScanSignature, state.serviceTriggerPolicy.autoScanEnabled]);
 
-  // Listen to Firebase Auth state and hydrate normalized per-record Firestore collections when signed in
+  // Lazily load Firebase Auth after initial paint; load Firestore only when signed in
   useEffect(() => {
-    const unsub = onAuthStateChanged(auth, async (user) => {
-      setAuthUser(user);
-      setAuthReady(true);
-      if (!user) {
-        cloudReadyRef.current = false;
-        setCloudTenantId(null);
-        setCloudSyncStatus('local');
-        setCloudError(null);
-        return;
+    let active = true;
+    let unsubAuth: (() => void) | null = null;
+    const win = window as Window & {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+      cancelIdleCallback?: (id: number) => void;
+    };
+
+    const initAuth = () => {
+      if (!active) return;
+      Promise.all([import('firebase/auth'), loadFirebaseAuth()])
+        .then(([{ onAuthStateChanged }, { auth }]) => {
+          if (!active) return;
+          unsubAuth = onAuthStateChanged(auth, async (user) => {
+            if (!active) return;
+            setAuthUser(user);
+            setAuthReady(true);
+            if (!user) {
+              cloudReadyRef.current = false;
+              setCloudTenantId(null);
+              setCloudSyncStatus('local');
+              setCloudError(null);
+              return;
+            }
+            setCloudSyncStatus('syncing');
+            setCloudError(null);
+            try {
+              const sync = await loadFirestoreSync();
+              const res = await sync.bootstrapAndLoadCloudState(user, state);
+              if (!active) return;
+              recordRevisionsRef.current = res.revisions;
+              recordHashesRef.current = res.hashes;
+              lastSyncedStateRef.current = res.loadedState;
+              setState(res.loadedState);
+              cloudReadyRef.current = true;
+              setCloudTenantId(res.tenantId);
+              setCloudSyncStatus('synced');
+            } catch (err) {
+              if (!active) return;
+              setCloudSyncStatus('error');
+              setCloudError(err instanceof Error ? err.message : 'Cloud sync error');
+            }
+          });
+        })
+        .catch(() => {
+          if (active) setAuthReady(true);
+        });
+    };
+
+    let idleId: number | null = null;
+    let fallbackTimer: number | null = null;
+    if (typeof win.requestIdleCallback === 'function') {
+      idleId = win.requestIdleCallback(initAuth, { timeout: 1200 });
+    } else {
+      fallbackTimer = window.setTimeout(initAuth, 120);
+    }
+
+    return () => {
+      active = false;
+      if (idleId !== null && typeof win.cancelIdleCallback === 'function') {
+        win.cancelIdleCallback(idleId);
       }
-      setCloudSyncStatus('syncing');
-      setCloudError(null);
-      try {
-        const res = await bootstrapAndLoadCloudState(user, state);
-        setCloudTenantId(res.tenantId);
-        recordRevisionsRef.current = res.revisions;
-        recordHashesRef.current = res.hashes;
-        lastSyncedStateRef.current = res.loadedState;
-        setState(res.loadedState);
-        cloudReadyRef.current = true;
-        setCloudSyncStatus('synced');
-      } catch (err) {
-        setCloudSyncStatus('error');
-        setCloudError(err instanceof Error ? err.message : 'Cloud sync error');
+      if (fallbackTimer !== null) {
+        window.clearTimeout(fallbackTimer);
       }
-    });
-    return unsub;
+      unsubAuth?.();
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // Real-time multi-device per-record Firestore listener (only when authenticated & hydrated)
   useEffect(() => {
     if (!authUser || !cloudTenantId || !cloudReadyRef.current) return;
-    const unsub = subscribeToCloudRecords(
-      cloudTenantId,
-      (patch, incomingRevisions, incomingHashes) => {
-        let hasNewer = false;
-        Object.entries(incomingRevisions).forEach(([key, rev]) => {
-          if (rev >= (recordRevisionsRef.current[key] || 0)) {
-            hasNewer = true;
-            recordRevisionsRef.current[key] = rev;
-            if (incomingHashes[key]) {
-              recordHashesRef.current[key] = incomingHashes[key];
+    let cancelled = false;
+    let unsub: (() => void) | null = null;
+    loadFirestoreSync()
+      .then((sync) => {
+        if (cancelled) return;
+        unsub = sync.subscribeToCloudRecords(
+          cloudTenantId,
+          (patch, incomingRevisions, incomingHashes) => {
+            let hasNewer = false;
+            Object.entries(incomingRevisions).forEach(([key, rev]) => {
+              if (rev >= (recordRevisionsRef.current[key] || 0)) {
+                hasNewer = true;
+                recordRevisionsRef.current[key] = rev;
+                if (incomingHashes[key]) {
+                  recordHashesRef.current[key] = incomingHashes[key];
+                }
+              }
+            });
+            if (hasNewer) {
+              setState((prev) => {
+                const merged = sync.mergeNormalizedRecordsIntoState(prev, patch);
+                lastSyncedStateRef.current = merged;
+                return merged;
+              });
+              setCloudSyncStatus('synced');
             }
-          }
-        });
-        if (hasNewer) {
-          setState((prev) => {
-            const merged = mergeNormalizedRecordsIntoState(prev, patch);
-            lastSyncedStateRef.current = merged;
-            return merged;
-          });
-          setCloudSyncStatus('synced');
-        }
-      },
-      (errMsg) => {
-        setCloudSyncStatus('error');
-        setCloudError(errMsg);
-      }
-    );
-    return unsub;
+          },
+          (errMsg) => {
+            setCloudSyncStatus('error');
+            setCloudError(errMsg);
+          },
+          { ...recordRevisionsRef.current },
+          { ...recordHashesRef.current }
+        );
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+      unsub?.();
+    };
   }, [authUser, cloudTenantId]);
 
   // Real-time multi-device Firestore listener for live check-in admin alerts
   useEffect(() => {
     if (!authUser || !cloudTenantId || !cloudReadyRef.current) return;
-    const unsub = subscribeToAttendanceEvents(
-      cloudTenantId,
-      (cloudAlerts, newlyAdded) => {
-        if (cloudAlerts.length > 0) {
-          setState((prev) => {
-            const existingMap: Record<string, AdminAttendanceAlert> = {};
-            prev.adminAttendanceAlerts.forEach((a) => {
-              existingMap[a.id] = a;
+    let cancelled = false;
+    let unsub: (() => void) | null = null;
+    loadFirestoreSync()
+      .then((sync) => {
+        if (cancelled) return;
+        unsub = sync.subscribeToAttendanceEvents(
+          cloudTenantId,
+          (cloudAlerts, newlyAdded) => {
+            if (cloudAlerts.length > 0) {
+              setState((prev) => {
+                const existingMap: Record<string, AdminAttendanceAlert> = {};
+                prev.adminAttendanceAlerts.forEach((a) => {
+                  existingMap[a.id] = a;
+                });
+                cloudAlerts.forEach((a) => {
+                  existingMap[a.id] = a;
+                });
+                const merged = Object.values(existingMap)
+                  .sort((a, b) => b.isoTime.localeCompare(a.isoTime))
+                  .slice(0, 80);
+                return { ...prev, adminAttendanceAlerts: merged };
+              });
+            }
+            newlyAdded.forEach((alert) => {
+              handleIncomingAdminAlert(alert);
             });
-            cloudAlerts.forEach((a) => {
-              existingMap[a.id] = a;
-            });
-            const merged = Object.values(existingMap)
-              .sort((a, b) => b.isoTime.localeCompare(a.isoTime))
-              .slice(0, 80);
-            return { ...prev, adminAttendanceAlerts: merged };
-          });
-        }
-        newlyAdded.forEach((alert) => {
-          handleIncomingAdminAlert(alert);
-        });
-      },
-      (errMsg) => {
-        setCloudError(errMsg);
-      }
-    );
-    return unsub;
+          },
+          (errMsg) => {
+            setCloudError(errMsg);
+          }
+        );
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+      unsub?.();
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [authUser, cloudTenantId]);
 
@@ -632,7 +720,8 @@ export function useErpStore() {
     const timer = window.setTimeout(async () => {
       setCloudSyncStatus('syncing');
       try {
-        const result = await persistChangedRecords(
+        const sync = await loadFirestoreSync();
+        const result = await sync.persistChangedRecords(
           authUser,
           cloudTenantId,
           state,
@@ -660,6 +749,7 @@ export function useErpStore() {
   const handleGoogleSignIn = async () => {
     try {
       setCloudSyncStatus('syncing');
+      const { signInWithGoogle } = await loadFirebaseAuth();
       await signInWithGoogle();
       notify('success', 'Signed in with Google. Real-time multi-device Firestore sync is active.');
     } catch (err) {
@@ -669,6 +759,7 @@ export function useErpStore() {
   };
 
   const handleGoogleSignOut = async () => {
+    const { signOutGoogle } = await loadFirebaseAuth();
     await signOutGoogle();
     notify('info', 'Signed out of cloud sync. Running in local session mode.');
   };
@@ -720,15 +811,19 @@ export function useErpStore() {
     const actor = prev.users.find((u) => u.id === prev.currentUserId) || prev.users[0];
     const auditId = `AUD-${String(prev.auditLogs.length + 105)}`;
     if (authUser && cloudTenantId && cloudReadyRef.current) {
-      void appendCloudAuditEvent(authUser, cloudTenantId, {
-        id: auditId,
-        actorRole: actor.role,
-        module,
-        action,
-        outcome,
-      }).catch(() => {
-        // Handled by structured logger in handleFirestoreError
-      });
+      void loadFirestoreSync()
+        .then((sync) =>
+          sync.appendCloudAuditEvent(authUser, cloudTenantId, {
+            id: auditId,
+            actorRole: actor.role,
+            module,
+            action,
+            outcome,
+          })
+        )
+        .catch(() => {
+          // Handled by structured logger in handleFirestoreError
+        });
     }
     return [
       {

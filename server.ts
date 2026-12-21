@@ -1,9 +1,11 @@
 import 'dotenv/config';
 import crypto from 'crypto';
+import fs from 'fs';
 import http from 'http';
 import express, { type Request, type Response } from 'express';
 import path from 'path';
 import { fileURLToPath } from 'url';
+import zlib from 'zlib';
 import type { Content, GenerateContentResponse, GoogleGenAI } from '@google/genai';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -651,6 +653,8 @@ async function startServer() {
     app.use(async (req, res, next) => {
       if (req.path === '/' || req.path.endsWith('.html')) {
         res.setHeader('Cache-Control', 'no-store');
+      } else if (req.path.startsWith('/assets/') && /\.(?:webp|png|svg|ico)$/i.test(req.path)) {
+        res.setHeader('Cache-Control', 'public, max-age=3600, stale-while-revalidate=86400');
       }
       if (viteMiddleware) {
         viteMiddleware(req, res, next);
@@ -665,6 +669,95 @@ async function startServer() {
     });
   } else {
     const distDir = path.resolve(__dirname, 'dist');
+    const COMPRESSIBLE_EXT_RE = /\.(?:js|mjs|css|html|svg|json|webmanifest)$/i;
+    const MIME_BY_EXT: Record<string, string> = {
+      '.js': 'application/javascript; charset=utf-8',
+      '.mjs': 'application/javascript; charset=utf-8',
+      '.css': 'text/css; charset=utf-8',
+      '.html': 'text/html; charset=utf-8',
+      '.svg': 'image/svg+xml',
+      '.json': 'application/json; charset=utf-8',
+      '.webmanifest': 'application/manifest+json; charset=utf-8',
+    };
+    const compressedCache = new Map<string, { buf: Buffer; etag: string }>();
+    const MAX_COMPRESSED_CACHE = 120;
+
+    app.use((req, res, next) => {
+      if (req.method !== 'GET' && req.method !== 'HEAD') {
+        next();
+        return;
+      }
+      const reqPath = req.path === '/' ? '/index.html' : req.path;
+      if (!COMPRESSIBLE_EXT_RE.test(reqPath)) {
+        next();
+        return;
+      }
+      const resolved = path.resolve(distDir, `.${reqPath}`);
+      if (!resolved.startsWith(distDir + path.sep)) {
+        next();
+        return;
+      }
+      const accept = String(req.headers['accept-encoding'] || '');
+      const encoding: 'br' | 'gzip' | null = accept.includes('br')
+        ? 'br'
+        : accept.includes('gzip')
+        ? 'gzip'
+        : null;
+      if (!encoding) {
+        next();
+        return;
+      }
+      try {
+        const stat = fs.statSync(resolved);
+        if (!stat.isFile() || stat.size < 1024) {
+          next();
+          return;
+        }
+        const cacheKey = `${resolved}:${stat.mtimeMs}:${encoding}`;
+        let entry = compressedCache.get(cacheKey);
+        if (!entry) {
+          const raw = fs.readFileSync(resolved);
+          const buf =
+            encoding === 'br'
+              ? zlib.brotliCompressSync(raw, {
+                  params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 4 },
+                })
+              : zlib.gzipSync(raw, { level: 6 });
+          const etag = `W/"${stat.size.toString(36)}-${Math.floor(stat.mtimeMs).toString(36)}-${encoding}"`;
+          entry = { buf, etag };
+          if (compressedCache.size >= MAX_COMPRESSED_CACHE) {
+            const oldest = compressedCache.keys().next().value;
+            if (oldest !== undefined) compressedCache.delete(oldest);
+          }
+          compressedCache.set(cacheKey, entry);
+        }
+        const ext = path.extname(resolved).toLowerCase();
+        res.setHeader('Vary', 'Accept-Encoding');
+        res.setHeader('Content-Encoding', encoding);
+        res.setHeader('Content-Type', MIME_BY_EXT[ext] || 'application/octet-stream');
+        res.setHeader('ETag', entry.etag);
+        if (resolved.endsWith('.html')) {
+          res.setHeader('Cache-Control', 'no-cache');
+        } else if (resolved.includes(`${path.sep}assets${path.sep}`) && /\.(?:js|mjs|css)$/i.test(resolved)) {
+          res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+        } else {
+          res.setHeader('Cache-Control', 'public, max-age=86400');
+        }
+        if (req.headers['if-none-match'] === entry.etag) {
+          res.status(304).end();
+          return;
+        }
+        res.setHeader('Content-Length', String(entry.buf.length));
+        if (req.method === 'HEAD') {
+          res.end();
+        } else {
+          res.end(entry.buf);
+        }
+      } catch {
+        next();
+      }
+    });
+
     app.use(
       express.static(distDir, {
         etag: true,

@@ -62,6 +62,11 @@
   font-variant-numeric: tabular-nums;
 }
 
+.tvs-cv-auto {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 720px;
+}
+
 /* TVS Luminous Studio Hero Backdrop (matches isometric dealership artwork) */
 .tvs-hero-canvas {
   background-color: #f8fafd;

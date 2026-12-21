@@ -744,6 +744,8 @@ export function TvsShowcaseExperience({ store, onEnterErp }: TvsShowcaseExperien
                     <img
                       src="/assets/aistudio/tvs_3s_showroom_isometric.webp"
                       alt="Authorized TVS 3S Dealership Isometric Showroom, EV Charging Station, and Service Workshop"
+                      width={1380}
+                      height={1090}
                       fetchPriority="high"
                       decoding="async"
                       referrerPolicy="no-referrer"
@@ -1038,7 +1040,7 @@ export function TvsShowcaseExperience({ store, onEnterErp }: TvsShowcaseExperien
       {/* SECTION 3: TVS PERFORMANCE & SMART MOBILITY ANIMATED TELEMETRY CLUSTER */}
       <section
         id="engineering"
-        className="py-16 lg:py-22 tvs-navy-rail text-white border-b border-white/10 overflow-hidden"
+        className="py-16 lg:py-22 tvs-navy-rail text-white border-b border-white/10 overflow-hidden tvs-cv-auto"
       >
         <div className="max-w-[1380px] mx-auto px-4 sm:px-6 lg:px-10 space-y-14">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
@@ -1333,7 +1335,7 @@ export function TvsShowcaseExperience({ store, onEnterErp }: TvsShowcaseExperien
       </section>
 
       {/* SECTION 4: INTERACTIVE TVS FINANCE & ON-ROAD EMI STUDIO */}
-      <section id="finance-emi" className="py-16 lg:py-20 bg-[#f6f8fc] border-b border-slate-200/80">
+      <section id="finance-emi" className="py-16 lg:py-20 bg-[#f6f8fc] border-b border-slate-200/80 tvs-cv-auto">
         <div className="max-w-[1380px] mx-auto px-4 sm:px-6 lg:px-10">
           <div className="max-w-2xl mb-10 space-y-2">
             <div className="text-xs font-semibold text-[#d91b38]">03. Transparent On-Road Finance</div>
@@ -1510,7 +1512,7 @@ export function TvsShowcaseExperience({ store, onEnterErp }: TvsShowcaseExperien
       </section>
 
       {/* SECTION 5: AUTHORIZED 3S WORKSHOP, EXPRESS SERVICE & GENUINE SPARES */}
-      <section id="service-3s" className="py-16 lg:py-20 bg-white border-b border-slate-200/80">
+      <section id="service-3s" className="py-16 lg:py-20 bg-white border-b border-slate-200/80 tvs-cv-auto">
         <div className="max-w-[1380px] mx-auto px-4 sm:px-6 lg:px-10">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
             {/* Left: Workshop Telemetry & Genuine Parts */}
@@ -1720,7 +1722,7 @@ export function TvsShowcaseExperience({ store, onEnterErp }: TvsShowcaseExperien
       </section>
 
       {/* SECTION 6: BOOK TEST RIDE & SHOWROOM + 3S ERP CONSOLE LAUNCHER */}
-      <section id="book-test-ride" className="py-16 lg:py-20 bg-[#f6f8fc]">
+      <section id="book-test-ride" className="py-16 lg:py-20 bg-[#f6f8fc] tvs-cv-auto">
         <div className="max-w-[1380px] mx-auto px-4 sm:px-6 lg:px-10">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
             {/* Left: Interactive Test Ride Booking Form (Wired to Showroom ERP) */}

@@ -32,9 +32,9 @@ import {
 } from 'lucide-react';
 import type { ActiveDocument } from './components/DocumentModal';
 import { EdgeSwipeBackOverlay } from './components/EdgeSwipeBackOverlay';
+import { LandingStyleSwitcher, type LandingVariant } from './components/LandingStyleSwitcher';
 import { OverviewModule } from './components/OverviewModule';
 import { OfflineIndicator, PWAInstallButton } from './components/PWAInstallButton';
-import { TvsShowcaseExperience } from './components/TvsShowcaseExperience';
 import { canUserAccessTab, computeEffectivePermissions } from './data/rbacData';
 import { ADMIN_ALERT_ROLES } from './store/attendanceActions';
 import { useErpStore } from './store/erpStore';
@@ -48,6 +48,16 @@ import {
   replaceAppRoute,
   useBackDismiss,
 } from './utils/navigationHistory';
+
+const LANDING_VARIANT_KEY = 'apex_tvs_landing_variant_v1';
+
+// Lazy-load both landing variants so users only download the active showroom layout
+const TvsRideNextLanding = lazyWithRetry(() =>
+  import('./components/TvsRideNextLanding').then((m) => ({ default: m.TvsRideNextLanding }))
+);
+const TvsShowcaseExperience = lazyWithRetry(() =>
+  import('./components/TvsShowcaseExperience').then((m) => ({ default: m.TvsShowcaseExperience }))
+);
 
 // Route-level code splitting with automatic retry/recovery on transient chunk errors
 const AccountsModule = lazyWithRetry(() =>
@@ -128,6 +138,34 @@ const WarrantyModule = lazyWithRetry(() =>
 const WorkshopModule = lazyWithRetry(() =>
   import('./components/WorkshopModule').then((m) => ({ default: m.WorkshopModule }))
 );
+
+const prefetchedTabs = new Set<string>();
+const TAB_PREFETCHERS: Partial<Record<NavSection, () => Promise<unknown>>> = {
+  accounts: () => import('./components/AccountsModule'),
+  ai_chat: () => import('./components/AiCopilotPanel'),
+  attendance: () => import('./components/AttendanceModule'),
+  billing: () => import('./components/BillingDeskModule'),
+  crm: () => import('./components/CrmModule'),
+  external_portals: () => import('./components/ExternalPortalsModule'),
+  movements: () => import('./components/MovementChainModule'),
+  reports: () => import('./components/ReportsModule'),
+  showroom: () => import('./components/ShowroomModule'),
+  spares: () => import('./components/SparesModule'),
+  tvs_ledger: () => import('./components/TvsLedgerModule'),
+  users_rbac: () => import('./components/UsersRbacModule'),
+  warranty: () => import('./components/WarrantyModule'),
+  workshop: () => import('./components/WorkshopModule'),
+};
+
+function prefetchTabChunk(id: NavSection): void {
+  if (prefetchedTabs.has(id)) return;
+  const loader = TAB_PREFETCHERS[id];
+  if (!loader) return;
+  prefetchedTabs.add(id);
+  void loader().catch(() => {
+    prefetchedTabs.delete(id);
+  });
+}
 
 function ModuleLoadingFallback() {
   return (
@@ -277,6 +315,15 @@ export default function App() {
   const store = useErpStore();
   const initialRoute = parseHashRoute();
   const [appMode, setAppMode] = useState<'showcase' | 'erp'>(initialRoute.mode);
+  const [landingVariant, setLandingVariant] = useState<LandingVariant>(() => {
+    try {
+      const saved = window.localStorage.getItem(LANDING_VARIANT_KEY);
+      if (saved === 'classic' || saved === 'ride_next') return saved;
+    } catch {
+      // Ignore storage read error
+    }
+    return 'ride_next';
+  });
   const [activeTab, setActiveTab] = useState<NavSection>(initialRoute.tab);
   const [historyDepth, setHistoryDepth] = useState<number>(() => getCurrentHistoryDepth());
   const [activeDoc, setActiveDoc] = useState<ActiveDocument>(null);
@@ -286,6 +333,16 @@ export default function App() {
   const [aiDrawerOpen, setAiDrawerOpen] = useState(false);
   const [pinModalOpen, setPinModalOpen] = useState(false);
   const [mapsQuotaExceeded, setMapsQuotaExceeded] = useState(false);
+
+  const handleChangeLandingVariant = useCallback((next: LandingVariant) => {
+    setLandingVariant(next);
+    try {
+      window.localStorage.setItem(LANDING_VARIANT_KEY, next);
+    } catch {
+      // Ignore storage write error
+    }
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, []);
 
   // Register initial route in browser history and listen for Android/browser Back & Forward
   useEffect(() => {
@@ -505,7 +562,24 @@ export default function App() {
             </span>
           </div>
         )}
-        <TvsShowcaseExperience store={store} onEnterErp={handleEnterErp} />
+        <Suspense
+          fallback={
+            <div className="min-h-screen bg-[#07143a] text-white flex items-center justify-center text-sm font-medium">
+              Loading Apex TVS Showroom...
+            </div>
+          }
+        >
+          {landingVariant === 'ride_next' ? (
+            <TvsRideNextLanding store={store} onEnterErp={handleEnterErp} />
+          ) : (
+            <TvsShowcaseExperience store={store} onEnterErp={handleEnterErp} />
+          )}
+        </Suspense>
+        <LandingStyleSwitcher
+          variant={landingVariant}
+          onChangeVariant={handleChangeLandingVariant}
+          onOpenErp={() => handleEnterErp('overview')}
+        />
         <EdgeSwipeBackOverlay enabled={canSwipeBack} onBack={handleGoBack} label="Back" />
         <OfflineIndicator />
       </>
@@ -573,6 +647,8 @@ export default function App() {
                     <button
                       key={item.id}
                       type="button"
+                      onMouseEnter={() => prefetchTabChunk(item.id)}
+                      onFocus={() => prefetchTabChunk(item.id)}
                       onClick={() => handleSelectNav(item.id)}
                       className={`w-full flex items-center justify-between gap-2.5 px-3 py-2 rounded-md text-xs font-medium transition-colors whitespace-nowrap ${
                         isActive

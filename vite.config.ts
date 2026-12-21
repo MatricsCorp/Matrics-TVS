@@ -49,7 +49,6 @@ export default defineConfig(async ({command}) => {
           skipWaiting: true,
           clientsClaim: true,
           globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2}'],
-          globIgnores: ['**/vendor-three-*.js', '**/TvsWebGLViewport-*.js'],
           maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
           navigateFallbackDenylist: [
             /^\/api\//,
@@ -61,27 +60,13 @@ export default defineConfig(async ({command}) => {
           ],
           runtimeCaching: [
             {
-              urlPattern: /\/assets\/(?:bikes|aistudio)\/.*\.webp$/i,
+              urlPattern: /\/assets\/(?:bikes|aistudio|landing)\/.*\.webp$/i,
               handler: 'CacheFirst',
               options: {
                 cacheName: 'tvs-showroom-webp-cache',
                 expiration: {
-                  maxEntries: 32,
-                  maxAgeSeconds: 60 * 60 * 24 * 30,
-                },
-                cacheableResponse: {
-                  statuses: [0, 200],
-                },
-              },
-            },
-            {
-              urlPattern: /\/assets\/(?:vendor-three|TvsWebGLViewport)-.*\.js$/i,
-              handler: 'CacheFirst',
-              options: {
-                cacheName: 'tvs-webgl-engine-cache',
-                expiration: {
-                  maxEntries: 6,
-                  maxAgeSeconds: 60 * 60 * 24 * 30,
+                  maxEntries: 80,
+                  maxAgeSeconds: 60 * 60 * 24 * 60,
                 },
                 cacheableResponse: {
                   statuses: [0, 200],
@@ -153,17 +138,30 @@ export default defineConfig(async ({command}) => {
       rollupOptions: {
         output: {
           manualChunks(id: string) {
-            if (id.includes('node_modules/firebase') || id.includes('node_modules/@firebase')) {
-              return 'vendor-firebase';
+            if (id.includes('/node_modules/firebase/firestore') || id.includes('/node_modules/@firebase/firestore')) {
+              return 'vendor-firebase-firestore';
             }
-            if (id.includes('node_modules/react') || id.includes('node_modules/react-dom')) {
+            if (id.includes('/node_modules/firebase/auth') || id.includes('/node_modules/@firebase/auth')) {
+              return 'vendor-firebase-auth';
+            }
+            if (id.includes('/node_modules/firebase') || id.includes('/node_modules/@firebase')) {
+              return 'vendor-firebase-core';
+            }
+            if (
+              id.includes('/node_modules/react/') ||
+              id.includes('/node_modules/react-dom/') ||
+              id.includes('/node_modules/scheduler/')
+            ) {
               return 'vendor-react';
             }
-            if (id.includes('node_modules/three')) {
-              return 'vendor-three';
+            if (id.includes('/node_modules/motion/') || id.includes('/node_modules/framer-motion/')) {
+              return 'vendor-motion';
             }
-            if (id.includes('node_modules/lucide-react')) {
+            if (id.includes('/node_modules/lucide-react/')) {
               return 'vendor-icons';
+            }
+            if (id.includes('/src/data/seedData')) {
+              return 'data-seed';
             }
             return undefined;
           },
@@ -183,10 +181,6 @@ export default defineConfig(async ({command}) => {
         'firebase/auth',
         'firebase/firestore',
         '@vis.gl/react-google-maps',
-        'three',
-        'three/addons/controls/OrbitControls.js',
-        'three/addons/environments/RoomEnvironment.js',
-        'three/addons/lights/RectAreaLightUniformsLib.js',
       ],
     },
     resolve: {

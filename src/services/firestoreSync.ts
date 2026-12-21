@@ -14,7 +14,7 @@ import {
   where,
   type Unsubscribe,
 } from 'firebase/firestore';
-import { db, handleFirestoreError, OperationType } from '../firebase';
+import { db, handleFirestoreError, OperationType, testFirestoreConnection } from '../firebase';
 import {
   AdminAttendanceAlert,
   ApprovalRequest,
@@ -167,8 +167,14 @@ function buildConfigPayload(state: ErpState): Record<string, unknown> {
   });
 }
 
-/** Compact deterministic dual-FNV-1a fingerprint so change-tracking maps never retain full JSON blobs in RAM. */
+/** Memoized dual-FNV-1a fingerprint so unchanged immutable objects skip JSON.stringify in O(1). */
+const fingerprintCache = new WeakMap<object, string>();
+
 function fingerprintPayload(payload: unknown): string {
+  if (payload !== null && typeof payload === 'object') {
+    const cached = fingerprintCache.get(payload as object);
+    if (cached !== undefined) return cached;
+  }
   const str = JSON.stringify(payload);
   let h1 = 0x811c9dc5;
   let h2 = 0x811c9dc5 ^ 0x9e3779b9;
@@ -179,7 +185,11 @@ function fingerprintPayload(payload: unknown): string {
     h2 ^= c + (i & 0xff);
     h2 = Math.imul(h2, 0x01000193);
   }
-  return `${str.length}:${(h1 >>> 0).toString(36)}:${(h2 >>> 0).toString(36)}`;
+  const digest = `${str.length}:${(h1 >>> 0).toString(36)}:${(h2 >>> 0).toString(36)}`;
+  if (payload !== null && typeof payload === 'object') {
+    fingerprintCache.set(payload as object, digest);
+  }
+  return digest;
 }
 
 const MAX_FIRESTORE_PREVIEW_CHARS = 48_000;
@@ -409,6 +419,9 @@ export async function bootstrapAndLoadCloudState(
   const piiRef = doc(db, 'users', uid, 'private', 'info');
   const tenantRef = doc(db, 'dealerships', tenantId);
   const memberRef = doc(db, 'dealerships', tenantId, 'members', uid);
+
+  // Verify Firestore connectivity lazily (non-blocking) once auth is active
+  void testFirestoreConnection();
 
   // Fetch all 4 bootstrap documents in parallel (1 RTT instead of 4 sequential RTTs)
   let userSnap;
@@ -786,7 +799,9 @@ export function subscribeToCloudRecords(
     revisions: Record<string, number>,
     hashes: Record<string, string>
   ) => void,
-  onError: (message: string) => void
+  onError: (message: string) => void,
+  initialRevisions: Record<string, number> = {},
+  initialHashes: Record<string, string> = {}
 ): Unsubscribe {
   const unsubs: Unsubscribe[] = [];
 
@@ -810,10 +825,14 @@ export function subscribeToCloudRecords(
           if (ch.type === 'added' || ch.type === 'modified') {
             const d = ch.doc.data();
             if (d?.payload && typeof d.payload === 'object') {
-              journals.push(d.payload as JournalVoucher);
               const k = `journals:${ch.doc.id}`;
+              const hash = fingerprintPayload(d.payload);
+              if (initialRevisions[k] === 1 && initialHashes[k] === hash) return;
+              journals.push(d.payload as JournalVoucher);
               revs[k] = 1;
-              hashes[k] = fingerprintPayload(d.payload);
+              hashes[k] = hash;
+              initialRevisions[k] = 1;
+              initialHashes[k] = hash;
             }
           }
         });
@@ -835,10 +854,15 @@ export function subscribeToCloudRecords(
           if (ch.type === 'added' || ch.type === 'modified') {
             const d = ch.doc.data();
             if (d?.payload && typeof d.payload === 'object') {
-              approvals.push(d.payload as ApprovalRequest);
               const k = `approvals:${ch.doc.id}`;
-              revs[k] = typeof d.revision === 'number' ? d.revision : 1;
-              hashes[k] = fingerprintPayload(d.payload);
+              const rev = typeof d.revision === 'number' ? d.revision : 1;
+              const hash = fingerprintPayload(d.payload);
+              if (initialRevisions[k] === rev && initialHashes[k] === hash) return;
+              approvals.push(d.payload as ApprovalRequest);
+              revs[k] = rev;
+              hashes[k] = hash;
+              initialRevisions[k] = rev;
+              initialHashes[k] = hash;
             }
           }
         });
@@ -861,10 +885,15 @@ export function subscribeToCloudRecords(
             if (ch.type === 'added' || ch.type === 'modified') {
               const d = ch.doc.data();
               if (typeof d?.entityType === 'string' && d?.payload && typeof d.payload === 'object') {
-                scoped.push({ entityType: d.entityType, payload: d.payload as Record<string, unknown> });
                 const k = `${colName}:${ch.doc.id}`;
-                revs[k] = typeof d.revision === 'number' ? d.revision : 1;
-                hashes[k] = fingerprintPayload(d.payload);
+                const rev = typeof d.revision === 'number' ? d.revision : 1;
+                const hash = fingerprintPayload(d.payload);
+                if (initialRevisions[k] === rev && initialHashes[k] === hash) return;
+                scoped.push({ entityType: d.entityType, payload: d.payload as Record<string, unknown> });
+                revs[k] = rev;
+                hashes[k] = hash;
+                initialRevisions[k] = rev;
+                initialHashes[k] = hash;
               }
             }
           });
