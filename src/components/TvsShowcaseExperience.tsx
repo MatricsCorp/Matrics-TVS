@@ -374,7 +374,9 @@ export function TvsShowcaseExperience({ store, onEnterErp }: TvsShowcaseExperien
   const [leadError, setLeadError] = useState<string | null>(null);
   const [leadConfirmation, setLeadConfirmation] = useState<string | null>(null);
 
-  // Interactive Express Service Booking Form (wired to store.customerBookAppointment)
+  // Interactive Express Service Booking Form (wired to local browser demo store)
+  const [svcName, setSvcName] = useState('');
+  const [svcMobile, setSvcMobile] = useState('');
   const [svcModel, setSvcModel] = useState<string>(TVS_MODELS_CATALOG[0].model);
   const [svcRegNo, setSvcRegNo] = useState('');
   const [svcDate, setSvcDate] = useState('2026-12-15');
@@ -383,6 +385,7 @@ export function TvsShowcaseExperience({ store, onEnterErp }: TvsShowcaseExperien
     'Free Periodic Service'
   );
   const [svcNote, setSvcNote] = useState('');
+  const [svcError, setSvcError] = useState<string | null>(null);
   const [svcConfirmation, setSvcConfirmation] = useState<string | null>(null);
 
   // Live ERP derived data
@@ -509,7 +512,7 @@ export function TvsShowcaseExperience({ store, onEnterErp }: TvsShowcaseExperien
       financeRequired: leadFinance,
     });
     setLeadConfirmation(
-      `Test ride confirmed for ${cleanName} on ${chosen.model} (${leadDate} · ${leadMode}). Logged live to Showroom Desk.`
+      `Saved in this browser (demo preview) for ${cleanName} — ${chosen.model} (${leadDate} · ${leadMode}). Live dealership CRM submission is not connected yet.`
     );
     setLeadName('');
     setLeadMobile('');
@@ -517,19 +520,35 @@ export function TvsShowcaseExperience({ store, onEnterErp }: TvsShowcaseExperien
 
   const handleSubmitServiceBooking = (e: React.FormEvent) => {
     e.preventDefault();
-    const regClean = svcRegNo.trim().toUpperCase() || 'CG-04-NEW';
+    setSvcError(null);
+    const cleanName = svcName.trim();
+    const digits = svcMobile.replace(/\D/g, '');
+    if (cleanName.length < 2) {
+      setSvcError('Please enter your full name.');
+      return;
+    }
+    if (digits.length < 10) {
+      setSvcError('Please enter a valid 10-digit Indian mobile number.');
+      return;
+    }
+    const regClean = svcRegNo.trim().toUpperCase() || 'PENDING-REG';
+    const visitorId = `WEB-${Date.now().toString().slice(-6)}`;
     store.customerBookAppointment({
-      customerId: state.customers[0]?.id || 'CUST-001',
+      customerId: visitorId,
+      customerName: cleanName,
+      mobile: svcMobile.trim(),
       vin: regClean,
       model: svcModel,
       date: svcDate,
       preferredSlot: svcSlot,
       serviceType: svcType,
-      notes: svcNote.trim() || 'Booked via Apex TVS 3S Online Express Service desk',
+      notes: `${svcNote.trim() || 'Requested via online Express Service form'} — Visitor: ${cleanName} (${svcMobile.trim()})`,
     });
     setSvcConfirmation(
-      `Express service slot booked for ${svcModel} (${regClean}) on ${svcDate} at ${svcSlot}. Visible in Workshop Queue.`
+      `Saved in this browser (demo preview) for ${cleanName} — ${svcModel} (${regClean}) on ${svcDate} at ${svcSlot}. Live workshop queue sync is not connected yet.`
     );
+    setSvcName('');
+    setSvcMobile('');
     setSvcRegNo('');
     setSvcNote('');
   };
@@ -1598,7 +1617,7 @@ export function TvsShowcaseExperience({ store, onEnterErp }: TvsShowcaseExperien
                     Schedule Express Service Bay
                   </h3>
                   <p className="text-xs text-slate-600 mt-0.5">
-                    Creates a live workshop appointment in Apex TVS 3S Service Desk.
+                    Demo preview: saves inside your browser until backend CRM sync is connected.
                   </p>
                 </div>
                 <Clock className="w-5 h-5 text-[#d91b38] shrink-0" />
@@ -1606,6 +1625,34 @@ export function TvsShowcaseExperience({ store, onEnterErp }: TvsShowcaseExperien
 
               <form onSubmit={handleSubmitServiceBooking} className="space-y-4 text-xs">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div className="space-y-1">
+                    <label htmlFor="svc-name" className="font-semibold text-[#0f1f4b]">
+                      Your Full Name
+                    </label>
+                    <input
+                      id="svc-name"
+                      type="text"
+                      value={svcName}
+                      onChange={(e) => setSvcName(e.target.value)}
+                      placeholder="Enter your name"
+                      className="w-full px-3 py-2.5 bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-[#d91b38]"
+                      required
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <label htmlFor="svc-mobile" className="font-semibold text-[#0f1f4b]">
+                      Mobile Number
+                    </label>
+                    <input
+                      id="svc-mobile"
+                      type="tel"
+                      value={svcMobile}
+                      onChange={(e) => setSvcMobile(e.target.value)}
+                      placeholder="10-digit mobile number"
+                      className="w-full px-3 py-2.5 bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-[#d91b38]"
+                      required
+                    />
+                  </div>
                   <div className="space-y-1">
                     <label htmlFor="svc-model" className="font-semibold text-[#0f1f4b]">
                       TVS Model
@@ -1701,9 +1748,15 @@ export function TvsShowcaseExperience({ store, onEnterErp }: TvsShowcaseExperien
                   />
                 </div>
 
+                {svcError && (
+                  <div className="p-3 rounded-lg bg-red-50 border border-red-200 text-red-700 text-xs">
+                    {svcError}
+                  </div>
+                )}
+
                 {svcConfirmation && (
-                  <div className="p-3 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-900 flex items-start gap-2">
-                    <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+                  <div className="p-3 rounded-lg bg-amber-50 border border-amber-200 text-amber-900 flex items-start gap-2">
+                    <CheckCircle2 className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
                     <span>{svcConfirmation}</span>
                   </div>
                 )}
@@ -1761,7 +1814,7 @@ export function TvsShowcaseExperience({ store, onEnterErp }: TvsShowcaseExperien
                       type="tel"
                       value={leadMobile}
                       onChange={(e) => setLeadMobile(e.target.value)}
-                      placeholder="e.g. 98261-55210"
+                      placeholder="10-digit mobile number"
                       className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-lg font-mono focus:outline-none focus:border-[#d91b38]"
                       required
                     />

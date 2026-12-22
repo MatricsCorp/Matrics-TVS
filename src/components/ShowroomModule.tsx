@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { FileText, Plus, Search } from 'lucide-react';
-import { SALESPERSONS, TVS_MODELS_CATALOG } from '../data/seedData';
+import { getVehicleGstRate, SALESPERSONS, TVS_MODELS_CATALOG } from '../data/seedData';
 import { ErpStore } from '../store/erpStore';
 import { daysBetween, formatINR } from '../utils/format';
 import { useBackDismiss, useHistorySubTab } from '../utils/navigationHistory';
@@ -105,7 +105,7 @@ export function ShowroomModule({ store, onOpenDocument }: ShowroomModuleProps) {
       engineNo: pEngine,
       manufacturerInvoiceNo: pInvoiceNo,
       basePurchaseCost: spec.cost,
-      purchaseGstRate: spec.model.includes('iQube') ? 5 : 28,
+      purchaseGstRate: getVehicleGstRate(spec.model),
       exShowroomPrice: spec.price,
       location: pLocation,
       freeServicesAllowed: spec.freeServices,

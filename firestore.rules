@@ -13,12 +13,9 @@ service cloud.firestore {
     function existing() { return resource.data; }
     function isValidId(id) { return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$'); }
     function isValidShortString(val, minLen, maxLen) { return val is string && val.size() >= minLen && val.size() <= maxLen; }
-    function isBootstrappedAdmin() { return isVerifiedUser() && request.auth.token.email == 'upendra.matrix@gmail.com'; }
     function isAdmin() {
-      return isBootstrappedAdmin() || (
-        isVerifiedUser() &&
-        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
-      );
+      return isVerifiedUser() &&
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid));
     }
     function isPersonalTenantId(tenantId) { return isSignedIn() && tenantId == ('TEN_' + request.auth.uid); }
     function isDealershipOwner(tenantId) {
@@ -31,8 +28,13 @@ service cloud.firestore {
         exists(/databases/$(database)/documents/dealerships/$(tenantId)/members/$(request.auth.uid)) &&
         get(/databases/$(database)/documents/dealerships/$(tenantId)/members/$(request.auth.uid)).data.status == 'Active';
     }
-    function memberRole(tenantId) {
-      return get(/databases/$(database)/documents/dealerships/$(tenantId)/members/$(request.auth.uid)).data.role;
+    function memberData(tenantId) {
+      return get(/databases/$(database)/documents/dealerships/$(tenantId)/members/$(request.auth.uid)).data;
+    }
+    function memberHasAnyRole(tenantId, allowedRoles) {
+      let m = memberData(tenantId);
+      return (m.role in allowedRoles) ||
+        ('roles' in m && m.roles is list && m.roles.hasAny(allowedRoles));
     }
     function canReadDealershipData(tenantId) {
       return isAdmin() || isDealershipOwner(tenantId) || hasActiveMembership(tenantId);
@@ -42,8 +44,11 @@ service cloud.firestore {
         isVerifiedUser() && (
           isDealershipOwner(tenantId) || (
             hasActiveMembership(tenantId) &&
-            memberRole(tenantId) != 'Internal Auditor' &&
-            memberRole(tenantId) != 'Super Administrator'
+            memberHasAnyRole(tenantId, [
+              'Dealer Owner', 'General Manager', 'Sales Manager', 'Sales Executive',
+              'Service Manager', 'Service Advisor', 'Technician', 'Warranty Executive',
+              'Parts Manager', 'Storekeeper', 'Accounts Manager', 'Accountant', 'Cashier'
+            ])
           )
         )
       );
@@ -53,10 +58,10 @@ service cloud.firestore {
         isVerifiedUser() && (
           isDealershipOwner(tenantId) || (
             hasActiveMembership(tenantId) &&
-            memberRole(tenantId) in [
+            memberHasAnyRole(tenantId, [
               'Dealer Owner', 'General Manager', 'Accounts Manager', 'Accountant',
               'Cashier', 'Sales Manager', 'Service Manager', 'Parts Manager', 'Warranty Executive'
-            ]
+            ])
           )
         )
       );
@@ -66,10 +71,10 @@ service cloud.firestore {
         isVerifiedUser() && (
           isDealershipOwner(tenantId) || (
             hasActiveMembership(tenantId) &&
-            memberRole(tenantId) in [
+            memberHasAnyRole(tenantId, [
               'Dealer Owner', 'General Manager', 'Accounts Manager',
               'Sales Manager', 'Service Manager', 'Parts Manager'
-            ]
+            ])
           )
         )
       );
@@ -79,7 +84,7 @@ service cloud.firestore {
         isVerifiedUser() && (
           isDealershipOwner(tenantId) || (
             hasActiveMembership(tenantId) &&
-            (memberRole(tenantId) == 'Dealer Owner' || memberRole(tenantId) == 'General Manager')
+            memberHasAnyRole(tenantId, ['Dealer Owner', 'General Manager'])
           )
         )
       );
@@ -238,7 +243,7 @@ service cloud.firestore {
       allow create: if isAdmin() && isValidId(userId) && isValidAdminRecord(incoming()) &&
         incoming().uid == userId && incoming().grantedBy == request.auth.uid && incoming().createdAt == request.time;
       allow update: if false;
-      allow delete: if isBootstrappedAdmin() && isValidId(userId);
+      allow delete: if isAdmin() && isValidId(userId);
     }
 
     match /dealerships/{tenantId} {
@@ -306,26 +311,26 @@ service cloud.firestore {
           incoming().revision == existing().revision + 1 && (
             isAdmin() || (
               existing().status in ['Pending Approval', 'Escalated', 'Flagged'] && (
-                // Action 1: Final Approve/Reject strictly enforces Maker != Checker and manager authority
+                // Action 1: Final Approve/Reject strictly enforces Maker != Checker, manager authority, and immutable request payload
                 (
                   canApproveDealership(tenantId) &&
                   request.auth.uid != existing().makerUid &&
                   incoming().checkerUid == request.auth.uid &&
                   incoming().status in ['Approved', 'Rejected'] &&
-                  incoming().diff(existing()).affectedKeys().hasOnly(['status', 'checkerUid', 'revision', 'payload', 'updatedAt'])
+                  incoming().diff(existing()).affectedKeys().hasOnly(['status', 'checkerUid', 'revision', 'updatedAt'])
                 ) ||
-                // Action 2: Escalate (operational staff / maker) without self-approving
+                // Action 2: Escalate (operational staff / maker) without self-approving or altering request payload
                 (
                   canWriteOpsData(tenantId) &&
                   incoming().status in ['Escalated', 'Flagged'] &&
-                  incoming().diff(existing()).affectedKeys().hasOnly(['status', 'revision', 'payload', 'updatedAt'])
+                  incoming().diff(existing()).affectedKeys().hasOnly(['status', 'revision', 'updatedAt'])
                 ) ||
-                // Action 3: Internal Auditor can Flag suspicious approval requests without editing financials
+                // Action 3: Internal Auditor can Flag suspicious approval requests without editing request contents
                 (
                   hasActiveMembership(tenantId) &&
-                  memberRole(tenantId) == 'Internal Auditor' &&
+                  memberHasAnyRole(tenantId, ['Internal Auditor']) &&
                   incoming().status == 'Flagged' &&
-                  incoming().diff(existing()).affectedKeys().hasOnly(['status', 'revision', 'payload', 'updatedAt'])
+                  incoming().diff(existing()).affectedKeys().hasOnly(['status', 'revision', 'updatedAt'])
                 )
               )
             )

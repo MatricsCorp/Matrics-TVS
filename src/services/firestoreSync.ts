@@ -10,8 +10,13 @@ import {
   runTransaction,
   serverTimestamp,
   setDoc,
+  startAfter,
   updateDoc,
   where,
+  type DocumentData,
+  type Query,
+  type QueryDocumentSnapshot,
+  type QuerySnapshot,
   type Unsubscribe,
 } from 'firebase/firestore';
 import { db, handleFirestoreError, OperationType, testFirestoreConnection } from '../firebase';
@@ -23,7 +28,28 @@ import {
   UserRole,
 } from '../types/erp';
 
-const BOOTSTRAPPED_ADMIN_EMAIL = 'upendra.matrix@gmail.com';
+const PAGE_SIZE = 250;
+const MAX_PAGINATION_PAGES = 16; // Up to 4,000 docs per collection cleanly
+
+async function fetchAllTenantDocs(
+  tenantId: string,
+  colName: 'journals' | 'approvals' | 'accountsRecords' | 'opsRecords'
+): Promise<QueryDocumentSnapshot<DocumentData>[]> {
+  const results: QueryDocumentSnapshot<DocumentData>[] = [];
+  let cursor: QueryDocumentSnapshot<DocumentData> | null = null;
+  for (let page = 0; page < MAX_PAGINATION_PAGES; page += 1) {
+    const colRef = collection(db, 'dealerships', tenantId, colName);
+    const q: Query<DocumentData> = cursor
+      ? query(colRef, where('tenantId', '==', tenantId), startAfter(cursor), limit(PAGE_SIZE))
+      : query(colRef, where('tenantId', '==', tenantId), limit(PAGE_SIZE));
+    const snap: QuerySnapshot<DocumentData> = await getDocs(q);
+    if (snap.empty) break;
+    snap.docs.forEach((d: QueryDocumentSnapshot<DocumentData>) => results.push(d));
+    if (snap.docs.length < PAGE_SIZE) break;
+    cursor = snap.docs[snap.docs.length - 1];
+  }
+  return results;
+}
 
 type FinancialArrayKey =
   | 'tvsLedger'
@@ -388,9 +414,6 @@ export function mergeNormalizedRecordsIntoState(
 }
 
 export function resolveCloudTenantId(user: User): string {
-  if (user.emailVerified && user.email === BOOTSTRAPPED_ADMIN_EMAIL) {
-    return 'TEN_APEX_RPR';
-  }
   return `TEN_${user.uid.replace(/[^a-zA-Z0-9_-]/g, '')}`;
 }
 
@@ -407,8 +430,7 @@ export async function bootstrapAndLoadCloudState(
 }> {
   const tenantId = resolveCloudTenantId(user);
   const uid = user.uid;
-  const isBootAdmin = Boolean(user.emailVerified && user.email === BOOTSTRAPPED_ADMIN_EMAIL);
-  const assignedRole: UserRole = isBootAdmin ? 'Dealer Owner' : 'Sales Executive';
+  const assignedRole: UserRole = 'Sales Executive';
 
   const userPath = `users/${uid}`;
   const piiPath = `users/${uid}/private/info`;
@@ -450,7 +472,7 @@ export async function bootstrapAndLoadCloudState(
         role: assignedRole,
         roles: [assignedRole],
         tenantId,
-        department: isBootAdmin ? 'Executive' : 'Showroom',
+        department: 'Showroom',
         active: true,
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
@@ -527,35 +549,35 @@ export async function bootstrapAndLoadCloudState(
   const loadedScoped: { entityType: string; payload: Record<string, unknown> }[] = [];
 
   try {
-    const [jSnap, aSnap, accSnap, opsSnap] = await Promise.all([
-      getDocs(query(collection(db, 'dealerships', tenantId, 'journals'), where('tenantId', '==', tenantId), limit(150))),
-      getDocs(query(collection(db, 'dealerships', tenantId, 'approvals'), where('tenantId', '==', tenantId), limit(100))),
-      getDocs(query(collection(db, 'dealerships', tenantId, 'accountsRecords'), where('tenantId', '==', tenantId), limit(150))),
-      getDocs(query(collection(db, 'dealerships', tenantId, 'opsRecords'), where('tenantId', '==', tenantId), limit(150))),
+    const [jDocs, aDocs, accDocs, opsDocs] = await Promise.all([
+      fetchAllTenantDocs(tenantId, 'journals'),
+      fetchAllTenantDocs(tenantId, 'approvals'),
+      fetchAllTenantDocs(tenantId, 'accountsRecords'),
+      fetchAllTenantDocs(tenantId, 'opsRecords'),
     ]);
 
-    jSnap.forEach((d) => {
+    jDocs.forEach((d) => {
       const data = d.data();
       if (data?.payload && typeof data.payload === 'object') {
         loadedJournals.push(data.payload as JournalVoucher);
         revisions[`journals:${d.id}`] = 1;
       }
     });
-    aSnap.forEach((d) => {
+    aDocs.forEach((d) => {
       const data = d.data();
       if (data?.payload && typeof data.payload === 'object') {
         loadedApprovals.push(data.payload as ApprovalRequest);
         revisions[`approvals:${d.id}`] = typeof data.revision === 'number' ? data.revision : 1;
       }
     });
-    accSnap.forEach((d) => {
+    accDocs.forEach((d) => {
       const data = d.data();
       if (typeof data?.entityType === 'string' && data?.payload && typeof data.payload === 'object') {
         loadedScoped.push({ entityType: data.entityType, payload: data.payload as Record<string, unknown> });
         revisions[`accountsRecords:${d.id}`] = typeof data.revision === 'number' ? data.revision : 1;
       }
     });
-    opsSnap.forEach((d) => {
+    opsDocs.forEach((d) => {
       const data = d.data();
       if (typeof data?.entityType === 'string' && data?.payload && typeof data.payload === 'object') {
         loadedScoped.push({ entityType: data.entityType, payload: data.payload as Record<string, unknown> });
@@ -710,7 +732,6 @@ export async function persistChangedRecords(
           const updateFields: Record<string, unknown> = {
             status: apr.status,
             revision: nextRev,
-            payload: rec.payload,
             updatedAt: serverTimestamp(),
           };
           if (isFinal) {
@@ -815,7 +836,7 @@ export function subscribeToCloudRecords(
 
   unsubs.push(
     onSnapshot(
-      query(collection(db, 'dealerships', tenantId, 'journals'), where('tenantId', '==', tenantId), limit(150)),
+      query(collection(db, 'dealerships', tenantId, 'journals'), where('tenantId', '==', tenantId), limit(500)),
       (snap) => {
         if (snap.metadata.hasPendingWrites || snap.empty) return;
         const journals: JournalVoucher[] = [];
@@ -844,7 +865,7 @@ export function subscribeToCloudRecords(
 
   unsubs.push(
     onSnapshot(
-      query(collection(db, 'dealerships', tenantId, 'approvals'), where('tenantId', '==', tenantId), limit(100)),
+      query(collection(db, 'dealerships', tenantId, 'approvals'), where('tenantId', '==', tenantId), limit(250)),
       (snap) => {
         if (snap.metadata.hasPendingWrites || snap.empty) return;
         const approvals: ApprovalRequest[] = [];
@@ -875,7 +896,7 @@ export function subscribeToCloudRecords(
   for (const colName of ['accountsRecords', 'opsRecords'] as const) {
     unsubs.push(
       onSnapshot(
-        query(collection(db, 'dealerships', tenantId, colName), where('tenantId', '==', tenantId), limit(150)),
+        query(collection(db, 'dealerships', tenantId, colName), where('tenantId', '==', tenantId), limit(500)),
         (snap) => {
           if (snap.metadata.hasPendingWrites || snap.empty) return;
           const scoped: { entityType: string; payload: Record<string, unknown> }[] = [];

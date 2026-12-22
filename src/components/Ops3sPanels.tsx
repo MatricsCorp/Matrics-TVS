@@ -704,8 +704,8 @@ export function GstCreditNotePanel({ store }: { store: ErpStore }) {
               onChange={(e) => setGstRate(Number(e.target.value))}
               className="w-full px-3 py-2 text-xs font-mono border border-slate-200 rounded-md bg-white"
             >
-              <option value={28}>28% (Vehicles / Spares)</option>
-              <option value={18}>18% (Service / Oil)</option>
+              <option value={18}>18% (Vehicles ≤350cc / Spares / Service)</option>
+              <option value={40}>40% (Vehicles &gt;350cc)</option>
               <option value={5}>5% (EV)</option>
             </select>
           </div>

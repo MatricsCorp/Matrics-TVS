@@ -163,12 +163,15 @@ export function TvsRideNextLanding({ store, onEnterErp }: TvsRideNextLandingProp
   const [leadSuccess, setLeadSuccess] = useState<string | null>(null);
 
   // Service booking state
+  const [svcName, setSvcName] = useState('');
+  const [svcMobile, setSvcMobile] = useState('');
   const [svcModel, setSvcModel] = useState('TVS Apache RTR 160');
   const [svcRegNo, setSvcRegNo] = useState('');
   const [svcDate, setSvcDate] = useState('2026-12-23');
   const [svcSlot, setSvcSlot] = useState<'09:30 AM' | '11:30 AM' | '02:30 PM' | '04:30 PM'>('09:30 AM');
   const [svcType, setSvcType] = useState<'Free Periodic Service' | 'Paid Service' | 'General Checkup'>('Paid Service');
   const [svcNote, setSvcNote] = useState('');
+  const [svcError, setSvcError] = useState<string | null>(null);
   const [svcSuccess, setSvcSuccess] = useState<string | null>(null);
 
   useBackDismiss(Boolean(studioModel), () => setStudioModel(null), 'rn-studio');
@@ -232,6 +235,7 @@ export function TvsRideNextLanding({ store, onEnterErp }: TvsRideNextLandingProp
   };
 
   const openServiceBooking = () => {
+    setSvcError(null);
     setSvcSuccess(null);
     setServiceModalOpen(true);
     setMobileMenuOpen(false);
@@ -261,7 +265,7 @@ export function TvsRideNextLanding({ store, onEnterErp }: TvsRideNextLandingProp
       financeRequired: leadFinance,
     });
     setLeadSuccess(
-      `Test ride confirmed for ${cleanName} on ${chosen.model} (${leadDate}). Logged live to Showroom Desk.`
+      `Saved in this browser (demo preview) for ${cleanName} — ${chosen.model} (${leadDate}). Live dealership CRM submission is not connected yet.`
     );
     setLeadName('');
     setLeadMobile('');
@@ -269,19 +273,35 @@ export function TvsRideNextLanding({ store, onEnterErp }: TvsRideNextLandingProp
 
   const handleSubmitService = (e: React.FormEvent) => {
     e.preventDefault();
-    const regClean = svcRegNo.trim().toUpperCase() || 'CG-04-NEW';
+    setSvcError(null);
+    const cleanName = svcName.trim();
+    const digits = svcMobile.replace(/\D/g, '');
+    if (cleanName.length < 2) {
+      setSvcError('Please enter your full name.');
+      return;
+    }
+    if (digits.length < 10) {
+      setSvcError('Please enter a valid 10-digit mobile number.');
+      return;
+    }
+    const regClean = svcRegNo.trim().toUpperCase() || 'PENDING-REG';
+    const visitorId = `WEB-${Date.now().toString().slice(-6)}`;
     store.customerBookAppointment({
-      customerId: state.customers[0]?.id || 'CUST-001',
+      customerId: visitorId,
+      customerName: cleanName,
+      mobile: svcMobile.trim(),
       vin: regClean,
       model: svcModel,
       date: svcDate,
       preferredSlot: svcSlot,
       serviceType: svcType,
-      notes: svcNote.trim() || 'Booked via Ride the Next Express Service card',
+      notes: `${svcNote.trim() || 'Requested via website Express Service card'} — Visitor: ${cleanName} (${svcMobile.trim()})`,
     });
     setSvcSuccess(
-      `Service slot booked for ${svcModel} (${regClean}) on ${svcDate} at ${svcSlot}. Visible in Workshop Queue.`
+      `Saved in this browser (demo preview) for ${cleanName} — ${svcModel} (${regClean}) on ${svcDate} at ${svcSlot}. Live workshop queue sync is not connected yet.`
     );
+    setSvcName('');
+    setSvcMobile('');
     setSvcRegNo('');
     setSvcNote('');
   };
@@ -439,13 +459,15 @@ export function TvsRideNextLanding({ store, onEnterErp }: TvsRideNextLandingProp
 
           {/* Right Contact + Primary Red CTA */}
           <div className="flex items-center gap-3 sm:gap-5 shrink-0">
-            <a
-              href="tel:+919876543210"
-              className="hidden md:inline-flex items-center gap-2 text-xs font-semibold text-white hover:text-slate-200 transition-colors whitespace-nowrap shrink-0 tabular-nums"
+            <button
+              type="button"
+              onClick={() => openTestRideFor()}
+              className="hidden md:inline-flex items-center gap-2 text-xs font-semibold text-slate-200 hover:text-white transition-colors whitespace-nowrap shrink-0"
+              title="Demo placeholder — configure client phone number before launch"
             >
               <Phone className="w-4 h-4 fill-white/10" />
-              <span>+91 98765 43210</span>
-            </a>
+              <span>Showroom Desk (Demo)</span>
+            </button>
 
             <button
               type="button"
@@ -1027,7 +1049,7 @@ export function TvsRideNextLanding({ store, onEnterErp }: TvsRideNextLandingProp
                   type="tel"
                   value={leadMobile}
                   onChange={(e) => setLeadMobile(e.target.value)}
-                  placeholder="+91 98765 43210"
+                  placeholder="10-digit mobile number"
                   className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:border-[#e21836]"
                   required
                 />
@@ -1090,7 +1112,7 @@ export function TvsRideNextLanding({ store, onEnterErp }: TvsRideNextLandingProp
             <div className="bg-[#07143a] text-white px-6 py-4 flex items-center justify-between">
               <div>
                 <h3 className="font-display text-lg font-bold">TVS Service Made Easy</h3>
-                <p className="text-xs text-slate-300">Instant slot pushed to Workshop Queue</p>
+                <p className="text-xs text-slate-300">Demo preview — saved in your browser until backend sync is configured</p>
               </div>
               <button
                 type="button"
@@ -1102,11 +1124,40 @@ export function TvsRideNextLanding({ store, onEnterErp }: TvsRideNextLandingProp
               </button>
             </div>
             <form onSubmit={handleSubmitService} className="p-6 space-y-4">
+              {svcError && (
+                <div className="rounded-lg bg-red-50 border border-red-200 px-3 py-2 text-xs text-red-700">
+                  {svcError}
+                </div>
+              )}
               {svcSuccess && (
-                <div className="rounded-lg bg-emerald-50 border border-emerald-200 px-3 py-2 text-xs text-emerald-800">
+                <div className="rounded-lg bg-amber-50 border border-amber-200 px-3 py-2 text-xs text-amber-900">
                   {svcSuccess}
                 </div>
               )}
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">Full Name</label>
+                  <input
+                    type="text"
+                    value={svcName}
+                    onChange={(e) => setSvcName(e.target.value)}
+                    placeholder="Enter your name"
+                    className="w-full px-2.5 py-2 text-xs border border-slate-300 rounded-lg"
+                    required
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">Mobile Number</label>
+                  <input
+                    type="tel"
+                    value={svcMobile}
+                    onChange={(e) => setSvcMobile(e.target.value)}
+                    placeholder="10-digit mobile number"
+                    className="w-full px-2.5 py-2 text-xs border border-slate-300 rounded-lg"
+                    required
+                  />
+                </div>
+              </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1">Model</label>
@@ -1376,7 +1427,7 @@ export function TvsRideNextLanding({ store, onEnterErp }: TvsRideNextLandingProp
               {infoModal === 'about'
                 ? `${activeTenant.dealershipName} (Code ${activeTenant.dealerCode}) is an authorised TVS 3S dealership in ${activeTenant.city}, integrating Showroom Sales, Certified Service Workshop, Genuine Spare Parts, Warranty Claims, and transparent GST billing.`
                 : infoModal === 'privacy'
-                ? 'Customer booking and service inquiries submitted on this site are logged directly into the dealership ERP for follow-up and appointment scheduling only. We never sell or share contact details with third parties.'
+                ? 'In this demo preview, booking and service forms save entries only inside your own browser so no visitor data leaves your device. Replace this notice with the dealership’s approved privacy policy before going live.'
                 : 'Indicative ex-showroom prices, finance rates, and promotional offers are subject to change as per TVS Motor Company guidelines, RTO levies, and financier eligibility at the time of invoicing.'}
             </p>
             <div className="pt-2 flex justify-end">

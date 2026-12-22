@@ -9,7 +9,7 @@ import {
   Search,
   ShieldAlert,
 } from 'lucide-react';
-import { TVS_MODELS_CATALOG } from '../data/seedData';
+import { getVehicleGstRate, TVS_MODELS_CATALOG } from '../data/seedData';
 import { ErpStore } from '../store/erpStore';
 import { GstWarrantyScenario, NavSection } from '../types/erp';
 import { formatINR } from '../utils/format';
@@ -219,7 +219,7 @@ export function BillingDeskModule({
       variant: m.variant,
       colour: m.colour,
       exShowroomPrice: m.price,
-      gstRate: m.model.includes('iQube') ? 5 : 28,
+      gstRate: getVehicleGstRate(m.model),
       insuranceEstimate: Number(qIns) || 0,
       rtoEstimate: Number(qRto) || 0,
       accessoriesEstimate: Number(qAcc) || 0,
@@ -991,7 +991,7 @@ export function BillingDeskModule({
                     className="w-1/2 px-2 py-2 border border-slate-200 rounded-md bg-white font-mono"
                   >
                     <option value={18}>18%</option>
-                    <option value={28}>28%</option>
+                    <option value={5}>5%</option>
                   </select>
                 </div>
               </label>

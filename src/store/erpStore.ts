@@ -5,7 +5,7 @@ import {
   getEffectiveUserRoles,
   SHARED_LOGIN_BLOCKLIST,
 } from '../data/rbacData';
-import { ACCOUNT_MAP, CHART_OF_ACCOUNTS, createSeedState } from '../data/seedData';
+import { ACCOUNT_MAP, CHART_OF_ACCOUNTS, createLiveBlankState, createSeedState } from '../data/seedData';
 
 type FirestoreSyncModule = typeof import('../services/firestoreSync');
 type FirebaseAuthModule = typeof import('../firebaseAuth');
@@ -774,11 +774,6 @@ export function useErpStore() {
         (u) => u.email.toLowerCase() === boundEmail && u.status === 'Active'
       );
       if (matchedByEmail) return matchedByEmail;
-      // Bootstrapped Dealer Owner fallback for admin account
-      if (boundEmail === 'upendra.matrix@gmail.com') {
-        const owner = state.users.find((u) => u.role === 'Dealer Owner');
-        if (owner) return owner;
-      }
     }
     return (
       state.users.find((u) => u.id === state.currentUserId) ||
@@ -932,6 +927,19 @@ export function useErpStore() {
   const resetDemoData = () => {
     const fresh = createSeedState();
     setState(fresh);
+  };
+
+  const startLiveCompany = (options?: {
+    dealershipName?: string;
+    dealerCode?: string;
+    gstin?: string;
+    branchCity?: string;
+    ownerName?: string;
+    ownerEmail?: string;
+  }) => {
+    const blank = createLiveBlankState(options);
+    setState(blank);
+    notify('info', 'Started fresh blank books with Production Role Lock enabled. Add opening balances and staff before go-live.');
   };
 
   // 1. Procure Vehicle from TVS
@@ -3447,6 +3455,8 @@ export function useErpStore() {
 
   const customerBookAppointment = (input: {
     customerId: string;
+    customerName?: string;
+    mobile?: string;
     vin: string;
     model: string;
     date: string;
@@ -3455,6 +3465,7 @@ export function useErpStore() {
     notes: string;
   }) => {
     const aptId = `APT-2026-${String(state.customerAppointments.length + 32).padStart(3, '0')}`;
+    const actorName = input.customerName?.trim() || 'Website Visitor';
     setState((prev) => ({
       ...prev,
       customerAppointments: [
@@ -3468,13 +3479,13 @@ export function useErpStore() {
       auditLogs: [
         {
           id: `AUD-${String(prev.auditLogs.length + 101).padStart(3, '0')}`,
-          timestamp: '2026-12-06 11:32',
+          timestamp: new Date().toISOString().slice(0, 16).replace('T', ' '),
           userId: input.customerId,
-          userName: 'Customer Self-Service Portal',
+          userName: actorName,
           role: 'External Portal',
           action: `Booked ${input.serviceType} appointment ${aptId} for ${input.model} (${input.date})`,
           module: 'Customer Portal',
-          outcome: 'Appointment Requested',
+          outcome: 'Appointment Requested (Local)',
         },
         ...prev.auditLogs,
       ],
@@ -4419,6 +4430,7 @@ export function useErpStore() {
     signInGoogle: handleGoogleSignIn,
     signOutGoogle: handleGoogleSignOut,
     resetDemoData,
+    startLiveCompany,
     procureVehicle,
     createBooking,
     cancelBooking,

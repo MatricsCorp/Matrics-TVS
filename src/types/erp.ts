@@ -741,6 +741,8 @@ export interface CustomerAppointment {
   date: string;
   preferredSlot: string;
   customerId: string;
+  customerName?: string;
+  mobile?: string;
   vin: string;
   model: string;
   serviceType: 'Free Periodic Service' | 'Paid Service' | 'General Checkup';

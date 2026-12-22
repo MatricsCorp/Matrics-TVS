@@ -161,7 +161,7 @@ export const INITIAL_QUOTATIONS: ShowroomQuotation[] = [
     variant: '4V Dual Channel ABS',
     colour: 'Racing Red',
     exShowroomPrice: 128500,
-    gstRate: 28,
+    gstRate: 18,
     insuranceEstimate: 6850,
     rtoEstimate: 11400,
     accessoriesEstimate: 2400,

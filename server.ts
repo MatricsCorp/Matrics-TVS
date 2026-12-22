@@ -133,20 +133,60 @@ function isSafePublicHttpsUrl(rawUrl: string): boolean {
   }
 }
 
-function isTrustedSameOrigin(req: Request): boolean {
-  const origin = req.headers.origin;
-  if (!origin) return true; // Same-origin navigations or direct health probes without Origin header
+function isHostMatch(candidateUrl: string, req: Request): boolean {
   try {
-    const originHost = new URL(origin).host.toLowerCase();
+    const candidateHost = new URL(candidateUrl).host.toLowerCase();
     const forwardedHost = String(req.headers['x-forwarded-host'] || '').split(',')[0].trim().toLowerCase();
     const directHost = String(req.headers.host || '').trim().toLowerCase();
     return Boolean(
-      (forwardedHost && originHost === forwardedHost) ||
-        (directHost && originHost === directHost)
+      (forwardedHost && candidateHost === forwardedHost) ||
+        (directHost && candidateHost === directHost)
     );
   } catch {
     return false;
   }
+}
+
+function isValidApiBearerToken(req: Request): boolean {
+  const configured = process.env.API_ACCESS_TOKEN?.trim();
+  if (!configured || configured.startsWith('MY_')) return false;
+  const authHeader = String(req.headers.authorization || '').trim();
+  if (!authHeader.startsWith('Bearer ')) return false;
+  const provided = authHeader.slice(7).trim();
+  const a = Buffer.from(provided);
+  const b = Buffer.from(configured);
+  return a.length === b.length && crypto.timingSafeEqual(a, b);
+}
+
+function isTrustedSameOrigin(req: Request): boolean {
+  if (isValidApiBearerToken(req)) return true;
+
+  const origin = req.headers.origin;
+  if (typeof origin === 'string' && origin.trim()) {
+    return isHostMatch(origin, req);
+  }
+
+  // Fallback for same-origin browser requests omitting Origin (never allow bare scripts with no browser headers)
+  const referer = req.headers.referer;
+  if (typeof referer === 'string' && referer.trim() && isHostMatch(referer, req)) {
+    return true;
+  }
+  const secFetchSite = String(req.headers['sec-fetch-site'] || '').toLowerCase();
+  if (secFetchSite === 'same-origin' || secFetchSite === 'same-site') {
+    return true;
+  }
+  return false;
+}
+
+function formatNicDate(rawDate: string): string | null {
+  const trimmed = rawDate.trim();
+  if (!trimmed) return null;
+  if (/^\d{2}\/\d{2}\/\d{4}$/.test(trimmed)) return trimmed;
+  const iso = trimmed.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (iso) {
+    return `${iso[3]}/${iso[2]}/${iso[1]}`;
+  }
+  return null;
 }
 
 async function getGeminiClient(): Promise<GoogleGenAI> {
@@ -311,11 +351,23 @@ async function startServer() {
     }
 
     try {
+      const providerToken =
+        channel === 'whatsapp'
+          ? process.env.WHATSAPP_API_TOKEN?.trim()
+          : channel === 'sms'
+            ? process.env.DLT_SMS_API_KEY?.trim()
+            : process.env.SMTP_OR_EMAIL_API_KEY?.trim();
+      const upstreamHeaders: Record<string, string> = {
+        'Content-Type': 'application/json',
+      };
+      if (providerToken) {
+        upstreamHeaders.Authorization = `Bearer ${providerToken}`;
+      }
       const upstream = await fetch(webhookUrl, {
         method: 'POST',
         redirect: 'error',
         signal: AbortSignal.timeout(10_000),
-        headers: { 'Content-Type': 'application/json' },
+        headers: upstreamHeaders,
         body: JSON.stringify({
           channel,
           recipient,
@@ -357,8 +409,15 @@ async function startServer() {
     }
 
     const vpaConfigured = hasConfiguredEnv('UPI_MERCHANT_VPA');
-    const pa = vpaConfigured ? process.env.UPI_MERCHANT_VPA!.trim() : 'apextvs.demo@hdfcbank';
-    const pn = (process.env.UPI_MERCHANT_NAME || 'Apex TVS Motors').trim();
+    if (!vpaConfigured) {
+      res.status(503).json({
+        error:
+          'UPI merchant VPA is not configured on the server. Set UPI_MERCHANT_VPA in environment secrets before generating payable QR codes.',
+      });
+      return;
+    }
+    const pa = process.env.UPI_MERCHANT_VPA!.trim();
+    const pn = (process.env.UPI_MERCHANT_NAME || 'TVS Dealership').trim();
 
     const params = new URLSearchParams({
       pa,
@@ -371,7 +430,7 @@ async function startServer() {
 
     res.json({
       ok: true,
-      configured: vpaConfigured,
+      configured: true,
       upiUri: `upi://pay?${params.toString()}`,
       referenceId,
       amount: Number(amount.toFixed(2)),
@@ -441,18 +500,30 @@ async function startServer() {
     }
 
     const invoiceNo = typeof body?.invoiceNo === 'string' ? body.invoiceNo.trim().slice(0, 16) : '';
-    const invoiceDate = typeof body?.invoiceDate === 'string' ? body.invoiceDate.trim() : '';
+    const rawInvoiceDate = typeof body?.invoiceDate === 'string' ? body.invoiceDate.trim() : '';
+    const invoiceDate = formatNicDate(rawInvoiceDate);
     const sellerGstin = typeof body?.sellerGstin === 'string' ? body.sellerGstin.trim().toUpperCase() : '';
     const taxableValue = Number(body?.taxableValue || 0);
-    const gstRate = Number(body?.gstRate || 28);
-    const gstAmount = Number(body?.gstAmount || 0);
+    const rawGstRate = body?.gstRate === undefined || body?.gstRate === null || body?.gstRate === '' ? 18 : Number(body.gstRate);
+    const gstRate = Number.isFinite(rawGstRate) && rawGstRate >= 0 && rawGstRate <= 40 ? rawGstRate : 18;
+    const rawGstAmount = body?.gstAmount === undefined || body?.gstAmount === null || body?.gstAmount === '' ? (taxableValue * gstRate) / 100 : Number(body.gstAmount);
+    const gstAmount = Number(Number.isFinite(rawGstAmount) && rawGstAmount >= 0 ? rawGstAmount.toFixed(2) : 0);
 
-    if (!invoiceNo || !GSTIN_REGEX.test(sellerGstin) || taxableValue <= 0) {
-      res.status(400).json({ error: 'Valid invoiceNo, sellerGstin, and positive taxableValue are required.' });
+    if (!invoiceNo || !invoiceDate || !GSTIN_REGEX.test(sellerGstin) || taxableValue <= 0) {
+      res.status(400).json({
+        error: 'Valid invoiceNo, invoiceDate (YYYY-MM-DD or DD/MM/YYYY), sellerGstin, and positive taxableValue are required.',
+      });
       return;
     }
 
-    const halfGst = Number((gstAmount / 2).toFixed(2));
+    const sellerStcd = sellerGstin.slice(0, 2);
+    const buyerStcd = buyerGstin.slice(0, 2);
+    const isInterState = sellerStcd !== buyerStcd;
+    const cgstAmt = isInterState ? 0 : Number((gstAmount / 2).toFixed(2));
+    const sgstAmt = isInterState ? 0 : Number((gstAmount - cgstAmt).toFixed(2));
+    const igstAmt = isInterState ? gstAmount : 0;
+    const totalInvVal = Number((taxableValue + cgstAmt + sgstAmt + igstAmt).toFixed(2));
+
     const nicPayload = {
       Version: '1.1',
       TranDtls: {
@@ -467,14 +538,14 @@ async function startServer() {
       },
       SellerDtls: {
         Gstin: sellerGstin,
-        LglNm: String(body?.sellerLegalName || 'Apex TVS Motors').slice(0, 100),
-        Stcd: sellerGstin.slice(0, 2),
+        LglNm: String(body?.sellerLegalName || 'TVS Dealership').slice(0, 100),
+        Stcd: sellerStcd,
       },
       BuyerDtls: {
         Gstin: buyerGstin,
         LglNm: String(body?.buyerLegalName || 'B2B Buyer').slice(0, 100),
-        Pos: buyerGstin.slice(0, 2),
-        Stcd: buyerGstin.slice(0, 2),
+        Pos: buyerStcd,
+        Stcd: buyerStcd,
       },
       ItemList: [
         {
@@ -487,21 +558,24 @@ async function startServer() {
           TotAmt: Number(taxableValue.toFixed(2)),
           AssAmt: Number(taxableValue.toFixed(2)),
           GstRt: gstRate,
-          CgstAmt: halfGst,
-          SgstAmt: halfGst,
-          TotItemVal: Number((taxableValue + gstAmount).toFixed(2)),
+          IgstAmt: igstAmt,
+          CgstAmt: cgstAmt,
+          SgstAmt: sgstAmt,
+          TotItemVal: totalInvVal,
         },
       ],
       ValDtls: {
         AssVal: Number(taxableValue.toFixed(2)),
-        CgstVal: halfGst,
-        SgstVal: halfGst,
-        TotInvVal: Number((taxableValue + gstAmount).toFixed(2)),
+        IgstVal: igstAmt,
+        CgstVal: cgstAmt,
+        SgstVal: sgstAmt,
+        TotInvVal: totalInvVal,
       },
     };
 
     res.json({
       ok: true,
+      supplyType: isInterState ? 'INTER_STATE_IGST' : 'INTRA_STATE_CGST_SGST',
       gspConfigured: hasConfiguredEnv('GSP_CLIENT_ID') && hasConfiguredEnv('GSP_CLIENT_SECRET'),
       nicPayload,
     });

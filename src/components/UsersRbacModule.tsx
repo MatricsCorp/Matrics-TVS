@@ -332,17 +332,27 @@ export function UsersRbacModule({ store }: UsersRbacModuleProps) {
               </div>
             </div>
             {(currentUser.role === 'Dealer Owner' || currentUser.role === 'Super Administrator') && (
-              <button
-                type="button"
-                onClick={store.toggleProductionRoleLock}
-                className={`px-3.5 py-1.5 font-medium rounded-md transition-colors whitespace-nowrap shrink-0 ${
-                  state.productionRoleLock
-                    ? 'bg-amber-50 text-amber-800 border border-amber-200 hover:bg-amber-100'
-                    : 'bg-slate-900 text-white hover:bg-slate-800'
-                }`}
-              >
-                {state.productionRoleLock ? 'Unlock Demo Role Switcher' : 'Enable Production Role Lock'}
-              </button>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => store.startLiveCompany({ ownerEmail: store.authUser?.email || '' })}
+                  className="px-3.5 py-1.5 font-medium rounded-md border border-slate-300 bg-white text-slate-800 hover:bg-slate-50 transition-colors whitespace-nowrap shrink-0"
+                  title="Clear all demo entries and start blank books with Production Role Lock enabled"
+                >
+                  Start Live Company (Blank Books)
+                </button>
+                <button
+                  type="button"
+                  onClick={store.toggleProductionRoleLock}
+                  className={`px-3.5 py-1.5 font-medium rounded-md transition-colors whitespace-nowrap shrink-0 ${
+                    state.productionRoleLock
+                      ? 'bg-amber-50 text-amber-800 border border-amber-200 hover:bg-amber-100'
+                      : 'bg-slate-900 text-white hover:bg-slate-800'
+                  }`}
+                >
+                  {state.productionRoleLock ? 'Unlock Demo Role Switcher' : 'Enable Production Role Lock'}
+                </button>
+              </div>
             )}
           </div>
 

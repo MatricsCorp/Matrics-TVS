@@ -670,13 +670,13 @@ export function AccountsModule({ store, onOpenDocument }: AccountsModuleProps) {
             <h3 className="text-sm font-semibold text-slate-900">GSTR-1 Outward Supplies (Output GST)</h3>
             <dl className="divide-y divide-slate-100 text-xs">
               <div className="py-2.5 flex justify-between">
-                <dt className="text-slate-600">Vehicle Tax Invoices Output GST (28% / 5% EV)</dt>
+                <dt className="text-slate-600">Vehicle Tax Invoices Output GST (18% ≤350cc / 40% &gt;350cc / 5% EV)</dt>
                 <dd className="font-mono tabular-nums font-medium text-slate-900">
                   {formatINR(state.vehicleSales.reduce((s, v) => s + v.gstAmount, 0))}
                 </dd>
               </div>
               <div className="py-2.5 flex justify-between">
-                <dt className="text-slate-600">Workshop & Spares OTC Output GST (18% / 28%)</dt>
+                <dt className="text-slate-600">Workshop & Spares OTC Output GST (18%)</dt>
                 <dd className="font-mono tabular-nums font-medium text-slate-900">
                   {formatINR(Math.max(0, financials.outputGst - state.vehicleSales.reduce((s, v) => s + v.gstAmount, 0)))}
                 </dd>
